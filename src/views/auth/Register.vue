@@ -1,246 +1,176 @@
 <template>
-  <div class="register-container">
-    <div class="register-form-wrapper">
-      <h2 class="register-title">云讲义平台</h2>
-      <p class="register-subtitle">创建新账号，开启学习之旅</p>
-      
-      <el-form
-        ref="registerFormRef"
-        :model="registerForm"
-        :rules="registerRules"
-        class="register-form"
-      >
-        <el-form-item prop="username">
-          <el-input
-            v-model="registerForm.username"
-            placeholder="请输入用户名"
-            prefix-icon="User"
-            size="large"
-            autocomplete="off"
-          />
-        </el-form-item>
-        
-        <el-form-item prop="email">
-          <el-input
-            v-model="registerForm.email"
-            type="email"
-            placeholder="请输入邮箱"
-            prefix-icon="Message"
-            size="large"
-            autocomplete="off"
-          />
-        </el-form-item>
-        
-        <el-form-item prop="password">
-          <el-input
-            v-model="registerForm.password"
-            type="password"
-            placeholder="请输入密码"
-            prefix-icon="Lock"
-            size="large"
-            show-password
-            autocomplete="new-password"
-          />
-        </el-form-item>
-        
-        <el-form-item prop="confirmPassword">
-          <el-input
-            v-model="registerForm.confirmPassword"
-            type="password"
-            placeholder="请确认密码"
-            prefix-icon="Lock"
-            size="large"
-            show-password
-            autocomplete="new-password"
-          />
-        </el-form-item>
-        
-        <el-form-item prop="agreeTerms">
-          <el-checkbox v-model="registerForm.agreeTerms">
-            我已阅读并同意
-            <el-button type="text" class="terms-link">《用户协议》</el-button>
-            和
-            <el-button type="text" class="terms-link">《隐私政策》</el-button>
-          </el-checkbox>
-        </el-form-item>
-        
-        <el-form-item>
-          <el-button
-            type="primary"
-            size="large"
-            class="register-btn"
-            @click="handleRegister"
-            :loading="loading"
-          >
-            注册
-          </el-button>
-        </el-form-item>
-        
-        <div class="login-link">
-          <span>已有账号？</span>
-          <el-button type="text" @click="handleLogin">立即登录</el-button>
+  <div class="login-container">
+    <!-- Decorative background elements -->
+    <div class="bg-decoration">
+      <div class="circle circle-1"></div>
+      <div class="circle circle-2"></div>
+      <div class="circle circle-3"></div>
+    </div>
+
+    <div class="login-card-wrapper">
+      <div class="login-visual">
+        <div class="visual-content">
+          <el-icon :size="64" color="#fff"><Cloudy /></el-icon>
+          <h2 class="visual-title">加入云讲义 · 开启新里程</h2>
+          <p class="visual-desc">一站式数字化讲义闭环管理，让知识沉淀更简单。</p>
+          <div class="feature-list">
+            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 多维批注互动</div>
+            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 智能数据分析</div>
+            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 极速版本迭代</div>
+          </div>
         </div>
-      </el-form>
+      </div>
+
+      <div class="login-card">
+        <div class="login-header">
+          <h1 class="platform-title">账号注册</h1>
+          <p class="platform-desc">请填写以下信息完成平台账号注册</p>
+        </div>
+
+        <div class="role-selector">
+          <div 
+            v-for="role in roles" 
+            :key="role.key" 
+            class="role-item" 
+            :class="{ active: selectedRole === role.key }"
+            @click="selectedRole = role.key"
+          >
+            <div class="role-icon-box" :style="{ color: role.color }">
+              <el-icon :size="20"><component :is="role.icon" /></el-icon>
+            </div>
+            <span class="role-label">{{ role.name }}</span>
+          </div>
+        </div>
+
+        <div class="login-form">
+          <el-form :model="registerForm" :rules="rules" ref="registerFormRef" label-position="top">
+            <el-form-item label="登录账号" prop="username">
+              <el-input 
+                v-model="registerForm.username" 
+                placeholder="请输入学号/教工号" 
+                :prefix-icon="User"
+                class="custom-input"
+              />
+            </el-form-item>
+            <el-form-item label="真实姓名" prop="name">
+              <el-input 
+                v-model="registerForm.name" 
+                placeholder="请输入您的真实姓名" 
+                :prefix-icon="Edit"
+                class="custom-input"
+              />
+            </el-form-item>
+            <el-form-item label="设置密码" prop="password">
+              <el-input 
+                v-model="registerForm.password" 
+                type="password" 
+                placeholder="请输入密码" 
+                :prefix-icon="Lock" 
+                show-password
+                class="custom-input"
+              />
+            </el-form-item>
+            <el-form-item label="确认密码" prop="confirmPassword">
+              <el-input 
+                v-model="registerForm.confirmPassword" 
+                type="password" 
+                placeholder="请再次输入密码" 
+                :prefix-icon="Lock" 
+                show-password
+                class="custom-input"
+              />
+            </el-form-item>
+            
+            <el-button type="primary" class="login-submit-btn" @click="handleRegister" :loading="loading">
+              立即注册
+            </el-button>
+          </el-form>
+        </div>
+
+        <div class="login-card-footer">
+          <span>已有账号？</span>
+          <el-button link type="primary" @click="$router.push('/')">返回登录</el-button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { 
+  Cloudy, User, Lock, Avatar, Reading, Setting, 
+  CircleCheck, Edit
+} from '@element-plus/icons-vue'
+import { ElMessage, type FormInstance } from 'element-plus'
+import { register } from '../../api/auth'
 
 const router = useRouter()
-const registerFormRef = ref(null)
+const registerFormRef = ref<FormInstance>()
+const selectedRole = ref('student')
 const loading = ref(false)
 
-// 注册表单
 const registerForm = reactive({
   username: '',
-  email: '',
+  name: '',
   password: '',
-  confirmPassword: '',
-  agreeTerms: false
+  confirmPassword: ''
 })
 
-// 注册表单验证规则
-const registerRules = {
-  username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 3, max: 20, message: '用户名长度在 3 到 20 个字符', trigger: 'blur' }
-  ],
-  email: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { type: 'email', message: '请输入正确的邮箱格式', trigger: ['blur', 'change'] }
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, message: '密码长度不能少于 6 个字符', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请确认密码', trigger: 'blur' },
-    { 
-      validator: (rule, value, callback) => {
-        if (value !== registerForm.password) {
-          callback(new Error('两次输入密码不一致'))
-        } else {
-          callback()
-        }
-      },
-      trigger: 'blur'
-    }
-  ],
-  agreeTerms: [
-    { 
-      validator: (rule, value, callback) => {
-        if (!value) {
-          callback(new Error('请阅读并同意用户协议和隐私政策'))
-        } else {
-          callback()
-        }
-      },
-      trigger: 'change'
-    }
-  ]
+const roles = [
+  { key: 'student', name: '学生', icon: Reading, color: '#67C23A' },
+  { key: 'teacher', name: '教师', icon: Avatar, color: '#409EFF' }
+]
+
+const validatePass = (rule: any, value: any, callback: any) => {
+  if (value === '') {
+    callback(new Error('请再次输入密码'))
+  } else if (value !== registerForm.password) {
+    callback(new Error('两次输入密码不一致!'))
+  } else {
+    callback()
+  }
 }
 
-// 注册方法
-const handleRegister = () => {
-  registerFormRef.value.validate((valid) => {
+const rules = {
+  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  confirmPassword: [{ validator: validatePass, trigger: 'blur' }]
+}
+
+const handleRegister = async () => {
+  if (!registerFormRef.value) return
+  
+  await registerFormRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true
-      
-      // 模拟注册请求
-      setTimeout(() => {
-        // 注册成功，跳转到登录页
+      try {
+        await register({
+          username: registerForm.username,
+          name: registerForm.name,
+          password: registerForm.password,
+          role: selectedRole.value
+        })
         ElMessage.success('注册成功，请登录')
-        router.push('/login')
+        router.push('/')
+      } catch (error: any) {
+        console.error('注册失败:', error)
+      } finally {
         loading.value = false
-      }, 1500)
+      }
     }
   })
-}
-
-// 跳转到登录页面
-const handleLogin = () => {
-  router.push('/login')
 }
 </script>
 
 <style scoped>
-.register-container {
-  display: flex;
+@import '@/assets/auth.css';
+
+/* Override/Add specific styles if needed */
+.login-card-footer {
   justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  background-color: #f5f7fa;
-  padding: 20px;
-}
-
-.register-form-wrapper {
-  background-color: #fff;
-  padding: 40px;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  width: 100%;
-  max-width: 420px;
-}
-
-.register-title {
-  font-size: 28px;
-  font-weight: bold;
-  text-align: center;
-  margin-bottom: 8px;
-  color: #303133;
-}
-
-.register-subtitle {
-  font-size: 14px;
-  text-align: center;
-  color: #909399;
-  margin-bottom: 32px;
-}
-
-.register-form {
-  width: 100%;
-}
-
-.terms-link {
-  padding: 0;
-  height: auto;
-  line-height: 1;
-  font-size: 14px;
-  color: #409eff;
-}
-
-.register-btn {
-  width: 100%;
-  height: 48px;
-  font-size: 16px;
-  font-weight: bold;
-}
-
-.login-link {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-top: 20px;
-  font-size: 14px;
-  color: #606266;
-}
-
-.login-link span {
-  margin-right: 8px;
-}
-
-/* 响应式设计 */
-@media (max-width: 480px) {
-  .register-form-wrapper {
-    padding: 24px;
-  }
-  
-  .register-title {
-    font-size: 24px;
-  }
+  gap: 8px;
 }
 </style>
