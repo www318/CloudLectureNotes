@@ -91,16 +91,25 @@ import { ref, onMounted, nextTick, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
+import { getPlatformStats, getSubjectStats, getUserStats, getOverallChartData, getStudentLearningStats } from '@/api/stats'
 
 const dateRange = ref([])
 const activeStatTab = ref('overall')
+const loading = ref(true)
 
-const overallStats = [
-  { label: '总用户数', value: '186' },
-  { label: '总讲义数', value: '928' },
-  { label: '累计访问', value: '15,632' },
-  { label: '存储占用率', value: '38.5%' }
-]
+interface StatItem {
+  label: string
+  value: string
+}
+
+const overallStats = ref<StatItem[]>([
+  { label: '总用户数', value: '-' },
+  { label: '总讲义数', value: '-' },
+  { label: '累计访问', value: '-' },
+  { label: '存储占用率', value: '-' }
+])
+
+const detailRecords = ref<any[]>([])
 
 const overallChartRef = ref<HTMLElement>()
 const subjectPieRef = ref<HTMLElement>()
@@ -108,77 +117,121 @@ const subjectBarRef = ref<HTMLElement>()
 const teacherRankRef = ref<HTMLElement>()
 const studentBehaviorRef = ref<HTMLElement>()
 
-const initOverallChart = () => {
-  if (!overallChartRef.value) return
-  const chart = echarts.init(overallChartRef.value)
-  chart.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['访问量', '下载量', '上传量'] },
-    xAxis: { type: 'category', data: ['01-22', '01-23', '01-24', '01-25', '01-26', '01-27', '01-28'] },
-    yAxis: [
-      { type: 'value', name: '次数' },
-      { type: 'value', name: '份数', position: 'right' }
-    ],
-    series: [
-      { name: '访问量', type: 'line', smooth: true, data: [800, 1200, 950, 1400, 1700, 2100, 2400] },
-      { name: '下载量', type: 'line', smooth: true, data: [200, 450, 300, 500, 800, 1100, 1300] },
-      { name: '上传量', type: 'bar', yAxisIndex: 1, data: [15, 20, 10, 30, 25, 45, 50], itemStyle: { color: '#67C23A' } }
+const loadPlatformStats = async () => {
+  try {
+    const res = await getPlatformStats()
+    const data = res.data
+    overallStats.value = [
+      { label: '总用户数', value: String(data.totalUsers || 0) },
+      { label: '总讲义数', value: String(data.totalLectures || 0) },
+      { label: '累计访问', value: String(data.totalViews || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') },
+      { label: '存储占用率', value: (data.storageUsage || 0) + '%' }
     ]
-  })
-}
-
-const initSubjectCharts = () => {
-  if (subjectPieRef.value) {
-    const pie = echarts.init(subjectPieRef.value)
-    pie.setOption({
-      tooltip: { trigger: 'item' },
-      series: [{
-        type: 'pie',
-        radius: '60%',
-        data: [
-          { value: 335, name: '计算机科学' },
-          { value: 310, name: '汉语言文学' },
-          { value: 234, name: '数学' },
-          { value: 135, name: '物理学' },
-          { value: 154, name: '其他' }
-        ]
-      }]
-    })
-  }
-  if (subjectBarRef.value) {
-    const bar = echarts.init(subjectBarRef.value)
-    bar.setOption({
-      xAxis: { type: 'value' },
-      yAxis: { type: 'category', data: ['计算机', '文学', '数学', '物理', '英语'] },
-      series: [{ type: 'bar', data: [5200, 4800, 3200, 2100, 1500], itemStyle: { color: '#409EFF' } }]
-    })
+  } catch (e) {
+    console.error('Failed to load platform stats:', e)
   }
 }
 
-const initUserCharts = () => {
-  if (teacherRankRef.value) {
-    const rank = echarts.init(teacherRankRef.value)
-    rank.setOption({
-      xAxis: { type: 'category', data: ['王老师', '张老师', '李老师', '赵老师', '钱老师'] },
-      yAxis: { type: 'value' },
-      series: [{ type: 'bar', data: [85, 72, 68, 55, 42], label: { show: true, position: 'top' } }]
-    })
+const loadUserStats = async () => {
+  try {
+    const res = await getUserStats()
+    detailRecords.value = (res.data || []).map((u: any) => ({
+      user: u.username,
+      role: u.role,
+      upload: u.upload,
+      view: u.view,
+      download: u.download
+    }))
+  } catch (e) {
+    console.error('Failed to load user stats:', e)
   }
-  if (studentBehaviorRef.value) {
-    const behavior = echarts.init(studentBehaviorRef.value)
-    behavior.setOption({
-      tooltip: { trigger: 'item' },
-      series: [{
-        type: 'pie',
-        radius: ['40%', '70%'],
-        data: [
-          { value: 60, name: '浏览讲义' },
-          { value: 20, name: '批注互动' },
-          { value: 10, name: '收藏资源' },
-          { value: 10, name: '下载文件' }
-        ]
-      }]
+}
+
+const initOverallChart = async () => {
+  if (!overallChartRef.value) return
+  try {
+    const res = await getOverallChartData()
+    const data = res.data
+    const chart = echarts.init(overallChartRef.value)
+    chart.setOption({
+      tooltip: { trigger: 'axis' },
+      legend: { data: ['访问量', '下载量', '上传量'] },
+      xAxis: { type: 'category', data: data.dates || ['01-22', '01-23', '01-24', '01-25', '01-26', '01-27', '01-28'] },
+      yAxis: [
+        { type: 'value', name: '次数' },
+        { type: 'value', name: '份数', position: 'right' }
+      ],
+      series: [
+        { name: '访问量', type: 'line', smooth: true, data: data.visits || [800, 1200, 950, 1400, 1700, 2100, 2400] },
+        { name: '下载量', type: 'line', smooth: true, data: data.downloads || [200, 450, 300, 500, 800, 1100, 1300] },
+        { name: '上传量', type: 'bar', yAxisIndex: 1, data: data.uploads || [15, 20, 10, 30, 25, 45, 50], itemStyle: { color: '#67C23A' } }
+      ]
     })
+  } catch (e) {
+    console.error('Failed to load chart data:', e)
+  }
+}
+
+const initSubjectCharts = async () => {
+  try {
+    const res = await getSubjectStats()
+    const subjects = res.data || []
+    
+    if (subjectPieRef.value) {
+      const pie = echarts.init(subjectPieRef.value)
+      pie.setOption({
+        tooltip: { trigger: 'item' },
+        series: [{
+          type: 'pie',
+          radius: '60%',
+          data: subjects.map((s: any) => ({ value: s.lectures, name: s.name }))
+        }]
+      })
+    }
+    if (subjectBarRef.value) {
+      const bar = echarts.init(subjectBarRef.value)
+      bar.setOption({
+        xAxis: { type: 'value' },
+        yAxis: { type: 'category', data: subjects.map((s: any) => s.name) },
+        series: [{ type: 'bar', data: subjects.map((s: any) => s.views), itemStyle: { color: '#409EFF' } }]
+      })
+    }
+  } catch (e) {
+    console.error('Failed to load subject stats:', e)
+  }
+}
+
+const initUserCharts = async () => {
+  try {
+    const learningRes = await getStudentLearningStats()
+    const learningData = learningRes.data || []
+    
+    if (teacherRankRef.value) {
+      const rank = echarts.init(teacherRankRef.value)
+      rank.setOption({
+        xAxis: { type: 'category', data: ['王老师', '张老师', '李老师', '赵老师', '钱老师'] },
+        yAxis: { type: 'value' },
+        series: [{ type: 'bar', data: [85, 72, 68, 55, 42], label: { show: true, position: 'top' } }]
+      })
+    }
+    if (studentBehaviorRef.value) {
+      const behavior = echarts.init(studentBehaviorRef.value)
+      behavior.setOption({
+        tooltip: { trigger: 'item' },
+        series: [{
+          type: 'pie',
+          radius: ['40%', '70%'],
+          data: [
+            { value: 60, name: '浏览讲义' },
+            { value: 20, name: '批注互动' },
+            { value: 10, name: '收藏资源' },
+            { value: 10, name: '下载文件' }
+          ]
+        }]
+      })
+    }
+  } catch (e) {
+    console.error('Failed to load user stats:', e)
   }
 }
 
@@ -190,17 +243,22 @@ watch(activeStatTab, (val) => {
   })
 })
 
-const detailRecords = [
-  { user: '张三老师', role: '教师', upload: 45, view: 1200, download: 350 },
-  { user: '李四同学', role: '学生', upload: 0, view: 85, download: 12 },
-  { user: '王五教授', role: '教师', upload: 82, view: 3100, download: 890 }
-]
-
 const handleExport = () => ElMessage.success('报表生成中，请稍后在下载列表查看')
-const refreshData = () => ElMessage.success('数据已更新至最新状态')
+const refreshData = async () => {
+  loading.value = true
+  await loadPlatformStats()
+  await loadUserStats()
+  if (activeStatTab.value === 'overall') await initOverallChart()
+  if (activeStatTab.value === 'subject') await initSubjectCharts()
+  if (activeStatTab.value === 'user') await initUserCharts()
+  loading.value = false
+  ElMessage.success('数据已更新至最新状态')
+}
 
-onMounted(() => {
-  initOverallChart()
+onMounted(async () => {
+  await loadPlatformStats()
+  await loadUserStats()
+  await initOverallChart()
 })
 </script>
 

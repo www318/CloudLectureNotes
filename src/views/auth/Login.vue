@@ -88,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   Cloudy, User, Lock, Avatar, Reading, Setting, 
@@ -108,9 +108,9 @@ const loginForm = reactive({
 })
 
 const roles = [
-  { key: 'student', name: '学生', icon: Reading, color: '#67C23A' },
-  { key: 'teacher', name: '教师', icon: Avatar, color: '#409EFF' },
-  { key: 'admin', name: '管理员', icon: Setting, color: '#F56C6C' }
+  { key: 'student', name: '学生', icon: markRaw(Reading), color: '#67C23A' },
+  { key: 'teacher', name: '教师', icon: markRaw(Avatar), color: '#409EFF' },
+  { key: 'admin', name: '管理员', icon: markRaw(Setting), color: '#F56C6C' }
 ]
 
 const handleLogin = async () => {
@@ -131,13 +131,22 @@ const handleLogin = async () => {
     localStorage.setItem('role', res.user.role)
     localStorage.setItem('user', JSON.stringify(res.user))
     
-    ElMessage.success(`登录成功，欢迎 ${res.user.name} 进入${roles.find(r => r.key === res.user.role)?.name}工作台！`)
+    ElMessage.success(`登录成功，欢迎 ${res.user.name}！`)
     
-    if (res.user.role === 'admin') router.push('/admin')
-    else if (res.user.role === 'teacher') router.push('/teacher')
-    else router.push('/student')
+    const targetRole = res.user.role
+    
+    setTimeout(() => {
+      if (targetRole === 'admin') {
+        router.push('/admin')
+      } else if (targetRole === 'teacher') {
+        router.push('/teacher')
+      } else {
+        router.push('/student')
+      }
+    }, 500)
+    
   } catch (error: any) {
-    console.error('登录失败:', error)
+    ElMessage.error(error.message || '登录失败')
   } finally {
     loading.value = false
   }

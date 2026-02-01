@@ -1,13 +1,12 @@
 <template>
-  <div class="dashboard-container">
+  <div class="dashboard-container" v-loading="loading">
     <div class="welcome-section">
       <div class="welcome-text">
-        <h2>早安，李老师</h2>
-        <p>今天是 2025年1月28日，您有 3 个待办事项和 2 条新消息。</p>
+        <h2>{{ userInfo.name ? `早安，${userInfo.name}老师` : '早安，教师' }}</h2>
+        <p>今天是 {{ today }}，您有 {{ pendingHomeworks }} 个待批改作业。</p>
       </div>
       <div class="quick-actions">
-        <el-button type="primary" :icon="Plus" @click="$router.push('/lectures')">上传新讲义</el-button>
-        <el-button :icon="Share" @click="$router.push('/share')">发起分享</el-button>
+        <el-button type="primary" :icon="Plus" @click="showCreateCourse = true">创建课程</el-button>
       </div>
     </div>
 
@@ -21,10 +20,6 @@
             <div class="stat-info">
               <div class="label">{{ item.title }}</div>
               <div class="value">{{ item.value }}</div>
-              <div class="trend" :class="item.trend > 0 ? 'up' : 'down'">
-                <el-icon><CaretTop v-if="item.trend > 0" /><CaretBottom v-else /></el-icon>
-                {{ Math.abs(item.trend) }}% 较上周
-              </div>
             </div>
           </div>
         </el-card>
@@ -33,33 +28,42 @@
 
     <div class="dashboard-content">
       <div class="main-column">
-        <!-- Chart Section -->
-        <el-card shadow="never" header="学习活跃度趋势" class="chart-card">
-          <div ref="activityChartRef" class="activity-chart"></div>
+        <el-card shadow="never" header="我教授的课程" class="chart-card">
+          <div v-if="myCourses.length === 0" class="empty-state">
+            <el-empty description="还没有创建课程" />
+            <el-button type="primary" @click="showCreateCourse = true">创建第一个课程</el-button>
+          </div>
+          <el-table v-else :data="myCourses" style="width: 100%">
+            <el-table-column prop="name" label="课程名称" min-width="200" />
+            <el-table-column prop="students" label="学生数" width="100" />
+            <el-table-column prop="homeworkCount" label="作业数" width="100" />
+            <el-table-column label="操作" width="150">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="viewCourse(row)">查看</el-button>
+                <el-button link type="primary" @click="addHomework(row)">布置作业</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
         </el-card>
 
-        <!-- Recent Table -->
         <el-card shadow="never" class="mt-20">
           <template #header>
             <div class="card-header">
-              <span>最近讲义活动</span>
-              <el-button link type="primary">查看全部</el-button>
+              <span>待批改作业</span>
+              <el-badge :value="pendingHomeworks" type="danger" />
             </div>
           </template>
-          <el-table :data="recentLectures" style="width: 100%">
-            <el-table-column prop="name" label="讲义名称" min-width="200" />
-            <el-table-column prop="status" label="当前状态">
+          <div v-if="recentSubmissions.length === 0" class="empty-state">
+            <el-empty description="暂无待批改作业" />
+          </div>
+          <el-table v-else :data="recentSubmissions" style="width: 100%">
+            <el-table-column prop="studentName" label="学生" width="120" />
+            <el-table-column prop="homeworkTitle" label="作业" min-width="150" />
+            <el-table-column prop="courseName" label="课程" width="120" />
+            <el-table-column prop="submittedAt" label="提交时间" width="160" />
+            <el-table-column label="操作" width="100">
               <template #default="{ row }">
-                <el-tag :type="row.status === '已发布' ? 'success' : 'info'" round size="small">
-                  {{ row.status }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="views" label="访问次数" width="100" />
-            <el-table-column prop="date" label="更新时间" width="150" />
-            <el-table-column label="操作" width="100" fixed="right">
-              <template #default>
-                <el-button link type="primary">管理</el-button>
+                <el-button type="primary" size="small" @click="gradeSubmission(row)">评分</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -67,278 +71,168 @@
       </div>
 
       <div class="side-column">
-        <!-- Quick Tools -->
-        <el-card shadow="never" header="常用工具" class="tools-card">
-          <div class="tools-grid">
-            <div v-for="tool in quickTools" :key="tool.name" class="tool-item" @click="$router.push(tool.path)">
-              <div class="tool-icon" :style="{ backgroundColor: tool.bg }">
-                <el-icon :size="20" color="#fff"><component :is="tool.icon" /></el-icon>
-              </div>
-              <span class="tool-name">{{ tool.name }}</span>
-            </div>
+        <el-card shadow="never" header="我的学生" class="mt-20">
+          <div v-if="myStudents.length === 0" class="empty-small">
+            <el-empty description="暂无学生" :image-size="60" />
           </div>
-        </el-card>
-
-        <!-- Top Students -->
-        <el-card shadow="never" header="活跃学生排行" class="mt-20">
-          <div v-for="(student, index) in topStudents" :key="student.name" class="student-rank-item">
-            <div class="rank-num" :class="{ 'top-3': index < 3 }">{{ index + 1 }}</div>
-            <el-avatar :size="32" :src="student.avatar" />
+          <div v-else v-for="(student, index) in myStudents.slice(0, 5)" :key="index" class="student-item">
+            <el-avatar :size="32" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Student" />
             <div class="student-info">
-              <div class="name">{{ student.name }}</div>
-              <div class="time">停留 {{ student.time }}</div>
-            </div>
-            <div class="score-dot" :style="{ opacity: 1 - index * 0.2 }"></div>
-          </div>
-          <el-button class="w-full mt-10" plain size="small">完整榜单</el-button>
-        </el-card>
-
-        <!-- Storage Card -->
-        <el-card shadow="never" class="storage-card mt-20">
-          <div class="storage-header">
-            <span>云端存储空间</span>
-            <el-icon color="#909399"><InfoFilled /></el-icon>
-          </div>
-          <div class="storage-body">
-            <el-progress 
-              type="dashboard" 
-              :percentage="28" 
-              :width="120"
-              :stroke-width="10"
-              color="#409EFF"
-            >
-              <template #default="{ percentage }">
-                <div class="progress-content">
-                  <span class="pct">{{ percentage }}%</span>
-                  <span class="txt">已使用</span>
-                </div>
-              </template>
-            </el-progress>
-            <div class="storage-detail">
-              <p>2.8GB / 10GB</p>
-              <el-button type="primary" link size="small">提升额度</el-button>
+              <div class="name">{{ student.name || student.studentName }}</div>
+              <div class="course">{{ student.courseName || '已选课' }}</div>
             </div>
           </div>
         </el-card>
       </div>
     </div>
+
+    <el-dialog v-model="showCreateCourse" title="创建课程" width="500px">
+      <el-form :model="courseForm" label-width="80px">
+        <el-form-item label="课程名称" required>
+          <el-input v-model="courseForm.name" placeholder="请输入课程名称" />
+        </el-form-item>
+        <el-form-item label="课程描述">
+          <el-input v-model="courseForm.description" type="textarea" rows="3" placeholder="请输入课程描述" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-switch v-model="courseForm.published" active-text="立即发布" inactive-text="保存草稿" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showCreateCourse = false">取消</el-button>
+        <el-button type="primary" @click="createCourse" :loading="creating">创建</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { 
-  Document, 
-  Share, 
-  User, 
-  View, 
-  Plus, 
-  CaretTop, 
-  CaretBottom,
-  Tools,
-  ChatDotRound,
-  DataAnalysis,
-  Star,
-  InfoFilled
-} from '@element-plus/icons-vue'
-import * as echarts from 'echarts'
+import { ref, reactive, computed, onMounted, markRaw } from 'vue'
+import { Document, User, View, Plus, Reading } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import * as TeacherAPI from '@/api/teacher'
+import * as CourseAPI from '@/api/course'
+import * as UserAPI from '@/api/user'
 
-const activityChartRef = ref<HTMLElement>()
+const userInfo = ref<any>({})
+const myCourses = ref<any[]>([])
+const myStudents = ref<any[]>([])
+const recentSubmissions = ref<any[]>([])
+const showCreateCourse = ref(false)
+const creating = ref(false)
+const pendingHomeworks = ref(0)
+const loading = ref(true)
 
-const stats = [
-  { title: '在线讲义', value: '28', icon: Document, color: '#409EFF', bg: '#ecf5ff', trend: 12 },
-  { title: '累计分享', value: '156', icon: Share, color: '#67C23A', bg: '#f0f9eb', trend: 5 },
-  { title: '活跃学生', value: '42', icon: User, color: '#E6A23C', bg: '#fdf6ec', trend: -2 },
-  { title: '总访问量', value: '2.4k', icon: View, color: '#F56C6C', bg: '#fef0f0', trend: 8 }
-]
+const today = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 
-const recentLectures = [
-  { name: 'SpringBoot核心教程', status: '已发布', views: 456, date: '2025-01-20' },
-  { name: 'Vue3实战指南', status: '已发布', views: 231, date: '2025-01-18' },
-  { name: '微服务架构设计', status: '未分享', views: 0, date: '2025-01-15' },
-  { name: 'JVM调优实战', status: '已发布', views: 89, date: '2025-01-10' }
-]
+const courseForm = reactive({
+  name: '',
+  description: '',
+  published: true
+})
 
-const quickTools = [
-  { name: '消息通知', icon: ChatDotRound, bg: '#409EFF', path: '/messages' },
-  { name: '数据看板', icon: DataAnalysis, bg: '#67C23A', path: '/student-data' },
-  { name: '讲义管理', icon: Document, bg: '#E6A23C', path: '/lectures' },
-  { name: '收藏夹', icon: Star, bg: '#F56C6C', path: '/profile' }
-]
+const stats = computed(() => [
+  { title: '教授课程', value: myCourses.value.length, icon: markRaw(Document), color: '#409EFF', bg: '#ecf5ff' },
+  { title: '学生总数', value: myStudents.value.length, icon: markRaw(User), color: '#67C23A', bg: '#f0f9eb' },
+  { title: '待批改', value: pendingHomeworks.value, icon: markRaw(Reading), color: '#E6A23C', bg: '#fdf6ec' },
+  { title: '已评分', value: recentSubmissions.value.length, icon: markRaw(View), color: '#F56C6C', bg: '#fef0f0' }
+])
 
-const topStudents = [
-  { name: '张三', time: '12h 30m', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=1' },
-  { name: '李四', time: '10h 15m', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=2' },
-  { name: '王五', time: '8h 45m', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=3' },
-  { name: '赵六', time: '6h 20m', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=4' }
-]
+onMounted(async () => {
+  await fetchData()
+})
 
-const initChart = () => {
-  if (!activityChartRef.value) return
-  const chart = echarts.init(activityChartRef.value)
-  const option = {
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['访问量', '批注数'], right: 10, top: 0 },
-    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: ['01-22', '01-23', '01-24', '01-25', '01-26', '01-27', '01-28']
-    },
-    yAxis: { type: 'value' },
-    series: [
-      {
-        name: '访问量',
-        type: 'line',
-        smooth: true,
-        data: [120, 132, 101, 134, 190, 230, 210],
-        areaStyle: { color: 'rgba(64, 158, 255, 0.1)' },
-        itemStyle: { color: '#409EFF' }
-      },
-      {
-        name: '批注数',
-        type: 'line',
-        smooth: true,
-        data: [22, 32, 11, 34, 50, 60, 45],
-        itemStyle: { color: '#67C23A' }
-      }
-    ]
+async function fetchData() {
+  try {
+    loading.value = true
+    const [profileRes, coursesRes, studentsRes, pendingRes, submissionsRes] = await Promise.all([
+      UserAPI.getUserProfile(),
+      TeacherAPI.getMyCourses(),
+      TeacherAPI.getMyStudents(),
+      TeacherAPI.getPendingSubmissionsCount(),
+      TeacherAPI.getRecentSubmissions()
+    ])
+
+    userInfo.value = profileRes as any
+    const coursesData = (coursesRes as any[]) || []
+    myCourses.value = coursesData.map((c: any) => ({
+      ...c,
+      students: c.students || 0,
+      homeworkCount: 0
+    }))
+    myStudents.value = (studentsRes as any[]) || []
+    pendingHomeworks.value = (pendingRes as any)?.count || 0
+    recentSubmissions.value = ((submissionsRes as any[]) || []).slice(0, 5)
+  } catch (error: any) {
+    console.error('获取数据失败:', error)
+  } finally {
+    loading.value = false
   }
-  chart.setOption(option)
 }
 
-onMounted(() => {
-  initChart()
-})
+async function createCourse() {
+  if (!courseForm.name) {
+    ElMessage.warning('请输入课程名称')
+    return
+  }
+  
+  try {
+    creating.value = true
+    await CourseAPI.createCourse(courseForm)
+    ElMessage.success('创建成功')
+    showCreateCourse.value = false
+    courseForm.name = ''
+    courseForm.description = ''
+    fetchData()
+  } catch (error) {
+    ElMessage.error('创建失败')
+  } finally {
+    creating.value = false
+  }
+}
+
+function viewCourse(course: any) {
+  ElMessage.info(`查看课程: ${course.name}`)
+}
+
+function addHomework(course: any) {
+  ElMessage.info(`为课程 ${course.name} 布置作业`)
+}
+
+function gradeSubmission(submission: any) {
+  ElMessage.info(`评分: ${submission.homeworkTitle}`)
+}
 </script>
 
 <style scoped>
-.dashboard-container {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
+.dashboard-container { display: flex; flex-direction: column; gap: 24px; }
 
-.welcome-section {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
+.welcome-section { display: flex; justify-content: space-between; align-items: center; }
 .welcome-text h2 { margin: 0 0 8px 0; font-size: 24px; }
 .welcome-text p { margin: 0; color: #909399; font-size: 14px; }
 
 .stat-grid { margin-bottom: 4px; }
-
-.stat-card { border: none; transition: transform 0.3s; }
-.stat-card:hover { transform: translateY(-5px); }
-
+.stat-card { border: none; border-radius: 12px; }
 .stat-main { display: flex; align-items: center; gap: 16px; }
 
-.stat-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
+.stat-icon { width: 56px; height: 56px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
 .stat-info .label { font-size: 13px; color: #909399; margin-bottom: 4px; }
 .stat-info .value { font-size: 24px; font-weight: bold; color: #303133; }
-.stat-info .trend { font-size: 12px; margin-top: 4px; display: flex; align-items: center; }
-.trend.up { color: #f56c6c; }
-.trend.down { color: #67c23a; }
 
-.dashboard-content {
-  display: flex;
-  gap: 20px;
-}
-
+.dashboard-content { display: flex; gap: 20px; }
 .main-column { flex: 1; min-width: 0; }
-.side-column { width: 320px; flex-shrink: 0; }
+.side-column { width: 300px; }
 
-.activity-chart { height: 350px; }
-
+.chart-card { border-radius: 12px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 
-.tools-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.tool-item {
-  background: #f8f9fb;
-  padding: 16px;
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.tool-item:hover { background: #ecf5ff; }
-
-.tool-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.tool-name { font-size: 13px; color: #606266; }
-
-.student-rank-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid #f2f6fc;
-}
-
-.student-rank-item:last-child { border-bottom: none; }
-
-.rank-num {
-  width: 20px;
-  height: 20px;
-  font-size: 12px;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #909399;
-}
-
-.rank-num.top-3 { color: #E6A23C; }
-
-.student-info { flex: 1; }
+.student-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f2f6fc; }
+.student-item:last-child { border-bottom: none; }
 .student-info .name { font-size: 14px; font-weight: 500; }
-.student-info .time { font-size: 12px; color: #909399; }
+.student-info .course { font-size: 12px; color: #909399; }
 
-.score-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: #409EFF;
-}
-
-.storage-card { background: #f8f9fb; border: none; }
-.storage-header { display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; margin-bottom: 20px; }
-.storage-body { display: flex; flex-direction: column; align-items: center; gap: 15px; }
-
-.progress-content { display: flex; flex-direction: column; align-items: center; }
-.progress-content .pct { font-size: 24px; font-weight: bold; color: #303133; }
-.progress-content .txt { font-size: 12px; color: #909399; }
-
-.storage-detail { text-align: center; }
-.storage-detail p { margin: 0 0 5px 0; font-size: 13px; color: #606266; }
+.empty-state { padding: 40px 0; text-align: center; }
+.empty-small { padding: 20px 0; }
 
 .mt-20 { margin-top: 20px; }
-.mt-10 { margin-top: 10px; }
-.w-full { width: 100%; }
 </style>

@@ -29,16 +29,56 @@ service.interceptors.request.use(
 service.interceptors.response.use(
   (response: AxiosResponse) => {
     const res = response.data
-    // 兼容逻辑：如果后端有 code 且不为 200，则报错；否则直接返回数据
-    if (res.code !== undefined && res.code !== 200) {
-      ElMessage.error(res.message || '系统异常')
-      return Promise.reject(new Error(res.message || 'Error'))
-    } else {
+    
+    // 登录接口返回格式: { token, type, user }
+    if (res.token && res.user) {
       return res
     }
+    
+    // 新的统一响应格式: { code: 200, message: "success", data: ... }
+    if (res.code !== undefined) {
+      if (res.code !== 200) {
+        ElMessage.error(res.message || '系统异常')
+        return Promise.reject(new Error(res.message || 'Error'))
+      }
+      return res.data
+    }
+    
+    // 后端旧格式兼容: { data: [...], message: "获取成功" }
+    if (res.data !== undefined && res.message !== undefined) {
+      return res.data
+    }
+    
+    // 其他情况直接返回
+    return res
   },
   (error) => {
-    ElMessage.error(error.message || '网络请求失败')
+    // 处理 HTTP 错误状态码
+    if (error.response) {
+      const { status, data } = error.response
+      switch (status) {
+        case 401:
+          ElMessage.error(data?.error || '未授权，请重新登录')
+          localStorage.removeItem('token')
+          localStorage.removeItem('role')
+          localStorage.removeItem('user')
+          window.location.href = '/'
+          break
+        case 403:
+          ElMessage.error(data?.error || '权限不足')
+          break
+        case 404:
+          ElMessage.error('请求的资源不存在')
+          break
+        case 500:
+          ElMessage.error('服务器错误')
+          break
+        default:
+          ElMessage.error(data?.error || error.message || '网络请求失败')
+      }
+    } else {
+      ElMessage.error(error.message || '网络请求失败')
+    }
     return Promise.reject(error)
   }
 )

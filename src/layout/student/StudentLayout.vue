@@ -141,14 +141,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, markRaw, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Cloudy, Bell, ArrowDown, Search, Timer, EditPen, Download,
   Monitor, Management, Notebook, Connection,
-  ChatDotRound, Warning, CircleCheck
+  ChatDotRound, Warning, CircleCheck, Document, Trophy, InfoFilled, WarningFilled
 } from '@element-plus/icons-vue'
-import * as MessageAPI from '@/api/message'
+import * as MessageAPI from '@/api/messages'
 import * as UserAPI from '@/api/user'
 
 const route = useRoute()
@@ -166,15 +166,29 @@ onMounted(() => {
 
 async function fetchNotifications() {
   const res = await MessageAPI.getMessages({ limit: 5 })
-  notifications.value = res.data || []
+  notifications.value = ((res as any[]) || []).map(n => ({
+    ...n,
+    icon: markRaw(getIconByType(n.type))
+  }))
   
   const countRes = await MessageAPI.getUnreadCount()
-  unreadCount.value = (countRes as any).count || 0
+  unreadCount.value = (countRes as any)?.count || 0
+}
+
+function getIconByType(type: string) {
+  const iconMap: Record<string, any> = {
+    homework: Document,
+    grade: Trophy,
+    message: ChatDotRound,
+    system: InfoFilled,
+    warning: WarningFilled
+  }
+  return iconMap[type] || Bell
 }
 
 async function fetchUserInfo() {
   const res = await UserAPI.getUserProfile()
-  userName.value = (res as any).data.name
+  userName.value = (res as any)?.name || '学生'
 }
 
 async function markAllRead() {
@@ -188,10 +202,10 @@ const showSidebar = computed(() => {
   return ['/student/lectures', '/student/home'].includes(route.path)
 })
 
-const categories = [
+const categories = shallowRef([
   {
     label: '计算机科学',
-    icon: Monitor,
+    icon: markRaw(Monitor),
     children: [
       { label: '编程语言', children: [{ label: 'Java' }, { label: 'Python' }, { label: 'C++' }] },
       { label: '软件工程', children: [{ label: '架构设计' }, { label: '质量保证' }] },
@@ -200,7 +214,7 @@ const categories = [
   },
   {
     label: '经济管理',
-    icon: Management,
+    icon: markRaw(Management),
     children: [
       { label: '金融学', children: [{ label: '投资学' }, { label: '货币银行' }] },
       { label: '工商管理', children: [{ label: '人力资源' }, { label: '市场营销' }] }
@@ -208,7 +222,7 @@ const categories = [
   },
   {
     label: '人文社科',
-    icon: Notebook,
+    icon: markRaw(Notebook),
     children: [
       { label: '中国文学', children: [{ label: '古代文学' }, { label: '现当代文学' }] },
       { label: '哲学', children: [{ label: '中外哲学史' }] }
@@ -216,13 +230,13 @@ const categories = [
   },
   {
     label: '理工基础',
-    icon: Connection,
+    icon: markRaw(Connection),
     children: [
       { label: '高等数学', children: [{ label: '微积分' }, { label: '线性代数' }] },
       { label: '大学物理', children: [{ label: '力学' }, { label: '电磁学' }] }
     ]
   }
-]
+])
 
 const defaultProps = {
   children: 'children',

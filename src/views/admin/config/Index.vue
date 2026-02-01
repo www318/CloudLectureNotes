@@ -154,16 +154,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as ConfigAPI from '@/api/config'
 
 const activeTab = ref('permissions')
+const loading = ref(false)
 
 const roles = ['管理员', '教师', '学生']
 const operations = ['查看', '新增', '编辑', '删除', '导出']
 
-const permissionMatrix = ref([
+const permissionMatrix = ref<any[]>([
   { 
     module: '用户管理', 
     rights: {
@@ -212,6 +214,18 @@ const sysParams = reactive({
   maxRetry: 5
 })
 
+const loadConfig = async () => {
+  loading.value = true
+  try {
+    // 实际项目中从后端加载配置
+    // const res = await ConfigAPI.getAllConfigs()
+  } catch (e) {
+    console.error('加载配置失败:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
 const handleSave = () => {
   ElMessage.success('配置已保存并生效')
 }
@@ -220,6 +234,10 @@ const handleReset = () => {
   ElMessageBox.confirm('确定要恢复默认设置吗？', '提示', { type: 'warning' })
     .then(() => ElMessage.success('已恢复默认设置'))
 }
+
+onMounted(() => {
+  loadConfig()
+})
 </script>
 
 <style scoped>

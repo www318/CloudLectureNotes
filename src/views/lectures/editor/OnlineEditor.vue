@@ -158,8 +158,9 @@ const handleSave = () => {
   ElMessage.success('讲义内容已同步至云端')
 }
 
-const handleExport = (type: string) => {
-  ElMessage.info(`正在将文档转换为 ${type.toUpperCase()} 格式并下载...`)
+const handleExport = (type?: string) => {
+  const format = type?.toUpperCase() || 'PDF'
+  ElMessage.info(`正在将文档转换为 ${format} 格式并下载...`)
 }
 </script>
 

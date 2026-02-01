@@ -119,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, markRaw } from 'vue'
 import { 
   ArrowLeft, ArrowRight, Plus, Minus, Check, EditPen, 
   Collection, Crop, BrushFilled, DArrowLeft, DArrowRight,
@@ -133,11 +133,11 @@ const hideSidebar = ref(false)
 const hideAnnotations = ref(false)
 
 const tools = [
-  { id: 'pointer', label: '选择器', icon: Pointer },
-  { id: 'text', label: '文字备注', icon: EditPen },
-  { id: 'highlight', label: '高亮', icon: ChatDotSquare },
-  { id: 'rect', label: '框选', icon: Crop },
-  { id: 'eraser', label: '橡皮擦', icon: BrushFilled }
+  { id: 'pointer', label: '选择器', icon: markRaw(Pointer) },
+  { id: 'text', label: '文字备注', icon: markRaw(EditPen) },
+  { id: 'highlight', label: '高亮', icon: markRaw(ChatDotSquare) },
+  { id: 'rect', label: '框选', icon: markRaw(Crop) },
+  { id: 'eraser', label: '橡皮擦', icon: markRaw(BrushFilled) }
 ]
 </script>
 

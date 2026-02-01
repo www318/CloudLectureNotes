@@ -97,7 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   Cloudy, User, Lock, Avatar, Reading, Setting, 
@@ -119,8 +119,8 @@ const registerForm = reactive({
 })
 
 const roles = [
-  { key: 'student', name: '学生', icon: Reading, color: '#67C23A' },
-  { key: 'teacher', name: '教师', icon: Avatar, color: '#409EFF' }
+  { key: 'student', name: '学生', icon: markRaw(Reading), color: '#67C23A' },
+  { key: 'teacher', name: '教师', icon: markRaw(Avatar), color: '#409EFF' }
 ]
 
 const validatePass = (rule: any, value: any, callback: any) => {

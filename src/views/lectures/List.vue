@@ -300,7 +300,7 @@ const refreshList = async () => {
       sort: sortBy.value,
       ...filter
     })
-    lectures.value = res.data || []
+    lectures.value = (res as any[]) || []
   } finally {
     isLoading.value = false
   }

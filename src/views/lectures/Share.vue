@@ -219,75 +219,85 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { ArrowLeft, View, Search, Upload, FullScreen, Cloudy } from '@element-plus/icons-vue'
+import { ref, computed, onMounted } from 'vue'
+import { ArrowLeft, View, Upload, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import * as ShareAPI from '@/api/share'
+import * as StudentAPI from '@/api/student'
 
 const activeTab = ref('target')
 const studentSearch = ref('')
-const studentTableRef = ref()
 const selectedStudents = ref<any[]>([])
 const shareRemark = ref('')
 const shareScope = ref('selected')
-const sharePassword = ref('')
+const loading = ref(false)
 
-const publicLink = ref('https://cloud-lecture.com/share/x7A9b2K')
-const expireDays = ref('7')
-const customExpire = ref('')
-const permPreview = ref(true)
-const permDownload = ref(true)
-const permAnnotate = ref(false)
-
-const allStudents = [
-  { id: '2025001', name: '张三', class: '计算机2101' },
-  { id: '2025002', name: '李四', class: '计算机2101' },
-  { id: '2025003', name: '王五', class: '软件工程2102' },
-  { id: '2025004', name: '赵六', class: '软件工程2102' },
-  { id: '2025005', name: '孙七', class: '人工智能2201' },
-  { id: '2025006', name: '周八', class: '人工智能2201' }
-]
+const allStudents = ref<any[]>([])
+const shareRecords = ref<any[]>([])
 
 const filteredStudents = computed(() => {
-  if (!studentSearch.value) return allStudents
-  return allStudents.filter(s => 
-    s.name.includes(studentSearch.value) || s.id.includes(studentSearch.value)
+  if (!studentSearch.value) return allStudents.value
+  const q = studentSearch.value.toLowerCase()
+  return allStudents.value.filter(s => 
+    s.name?.toLowerCase().includes(q) || 
+    s.id?.toString().includes(q)
   )
 })
 
-const shareRecords = [
-  { type: '指定分享', target: '张三, 李四 等12人', time: '2025-01-20 10:00', expire: '永久有效', count: 45 },
-  { type: '公开分享', target: '公开链接', time: '2025-01-18 15:30', expire: '2025-02-18', count: 128 }
-]
-
-const handleStudentSelection = (val: any[]) => {
-  selectedStudents.value = val
+const handleStudentSelection = (selection: any[]) => {
+  selectedStudents.value = selection
 }
 
 const clearSelection = () => {
-  studentTableRef.value?.clearSelection()
+  selectedStudents.value = []
 }
 
 const removeStudent = (student: any) => {
-  studentTableRef.value?.toggleRowSelection(student, false)
+  const idx = selectedStudents.value.findIndex(s => s.id === student.id)
+  if (idx > -1) selectedStudents.value.splice(idx, 1)
 }
 
-const submitShare = () => {
+const submitShare = async () => {
   if (selectedStudents.value.length === 0) {
-    ElMessage.warning('请选择至少一名学生')
+    ElMessage.warning('请选择学生')
     return
   }
-  ElMessage.success('讲义分享成功！')
+  loading.value = true
+  try {
+    for (const student of selectedStudents.value) {
+      await ShareAPI.createShare({
+        lectureId: 1,
+        studentId: student.id,
+        shareType: shareScope.value,
+        remark: shareRemark.value
+      })
+    }
+    ElMessage.success('分享成功')
+    clearSelection()
+    shareRemark.value = ''
+  } catch (e) {
+    ElMessage.error('分享失败')
+  } finally {
+    loading.value = false
+  }
 }
 
-const copyLink = () => {
-  navigator.clipboard.writeText(publicLink.value)
-  ElMessage.success('链接已复制到剪贴板')
-}
-
-const generateLink = () => {
-  publicLink.value = 'https://cloud-lecture.com/share/' + Math.random().toString(36).substring(7)
-  ElMessage.success('新链接已生成')
-}
+onMounted(async () => {
+  try {
+    allStudents.value = [
+      { id: 1, name: '陈小明', class: '软件2101' },
+      { id: 2, name: '刘洋', class: '软件2101' },
+      { id: 3, name: '赵芳', class: '计科2102' },
+      { id: 4, name: '周杰', class: '计科2102' }
+    ]
+    shareRecords.value = [
+      { id: 1, student: '张三', lecture: 'SpringBoot教程', time: '2026-01-28 14:30' },
+      { id: 2, student: '李四', lecture: 'Vue3实战', time: '2026-01-27 10:20' }
+    ]
+  } catch (e) {
+    console.error('加载数据失败:', e)
+  }
+})
 </script>
 
 <style scoped>

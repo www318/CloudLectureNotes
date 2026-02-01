@@ -155,7 +155,7 @@ async function fetchFolders() {
   try {
     isLoading.value = true
     const res = await FavoriteAPI.getFavorites()
-    folders.value = res.data || []
+    folders.value = (res as any[]) || []
     if (folders.value.length > 0 && !activeFolder.value) {
       activeFolder.value = folders.value[0].id
     }
@@ -170,7 +170,8 @@ const currentFolderItems = computed(() => {
   const folder = folders.value.find(f => f.id === activeFolder.value)
   if (!folder || !folder.items) return []
   if (!searchKey.value) return folder.items
-  return folder.items.filter((i: any) => i.title.toLowerCase().includes(searchKey.value.toLowerCase()))
+  const q = searchKey.value.toLowerCase()
+  return folder.items.filter((i: any) => i.title?.toLowerCase().includes(q))
 })
 
 const addFolder = () => {

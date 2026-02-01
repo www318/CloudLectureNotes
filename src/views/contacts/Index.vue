@@ -132,18 +132,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   Plus, Search, Download, User, ChatDotRound, Share, More, Phone, Message
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import * as ContactsAPI from '@/api/contacts'
 
 const router = useRouter()
 const searchQuery = ref('')
 const activeTab = ref('all')
 const profileActiveTab = ref('info')
 const selectedContact = ref<any>(null)
+const isLoading = ref(false)
 
 const tabs = [
   { id: 'all', label: '全部' },
@@ -152,53 +154,30 @@ const tabs = [
   { id: 'fav', label: '星标' }
 ]
 
-const contacts = ref([
-  {
-    id: '2025001',
-    name: '张三',
-    role: '学生',
-    group: '软件2101班',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Zhang',
-    tags: ['活跃', '优等生', '课代表'],
-    details: {
-      '学号': '2025001',
-      '邮箱': 'zhangsan@university.edu',
-      '手机': '138-0000-0001',
-      '加入时间': '2021-09-01',
-      '备注': 'SpringBoot课程课代表'
-    }
-  },
-  {
-    id: '2025002',
-    name: '李四',
-    role: '学生',
-    group: '软件2101班',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Li',
-    tags: ['需关注'],
-    details: {
-      '学号': '2025002',
-      '邮箱': 'lisi@university.edu',
-      '手机': '138-0000-0002',
-      '加入时间': '2021-09-01',
-      '备注': '近期出勤率较低'
-    }
-  },
-  {
-    id: 'T1001',
-    name: '王教授',
-    role: '教师',
-    group: '计算机学院',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Wang',
-    tags: ['资深', '讲师'],
-    details: {
-      '工号': 'T1001',
-      '办公室': '理科楼 402',
-      '研究方向': '分布式系统',
-      '邮箱': 'wang@university.edu',
-      '手机': '139-1111-2222'
-    }
+const contacts = ref<any[]>([])
+
+onMounted(() => {
+  fetchContacts()
+})
+
+watch([activeTab, searchQuery], () => {
+  fetchContacts()
+})
+
+async function fetchContacts() {
+  try {
+    isLoading.value = true
+    const res = await ContactsAPI.getContacts({
+      type: activeTab.value === 'all' ? undefined : activeTab.value,
+      q: searchQuery.value || undefined
+    })
+    contacts.value = (res as any[]) || []
+  } catch (error) {
+    console.error('获取联系人失败:', error)
+  } finally {
+    isLoading.value = false
   }
-])
+}
 
 const filteredContacts = computed(() => {
   let list = contacts.value
@@ -206,7 +185,11 @@ const filteredContacts = computed(() => {
   if (activeTab.value === 'teacher') list = list.filter(c => c.role === '教师')
   if (searchQuery.value) {
     const q = searchQuery.value.toLowerCase()
-    list = list.filter(c => c.name.includes(q) || c.id.includes(q) || c.group.includes(q))
+    list = list.filter(c => 
+      (c.name || '').toLowerCase().includes(q) || 
+      String(c.id || '').includes(q) || 
+      (c.group || '').toLowerCase().includes(q)
+    )
   }
   return list
 })

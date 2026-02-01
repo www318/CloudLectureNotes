@@ -19,10 +19,10 @@
             <div class="stat-info">
               <div class="stat-row">
                 <span class="label">已用缓存</span>
-                <span class="value">1.2 GB</span>
+                <span class="value">{{ cacheStats.used }} GB</span>
               </div>
-              <el-progress :percentage="24" :stroke-width="12" />
-              <div class="total-label">总容量 5 GB</div>
+              <el-progress :percentage="cacheStats.percentage" :stroke-width="12" />
+              <div class="total-label">总容量 {{ cacheStats.total }} GB</div>
             </div>
             <div class="actions mt-20">
               <el-button type="danger" style="width: 100%" @click="clearAllCache">清理全部缓存</el-button>
@@ -103,37 +103,80 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { 
   Refresh, Coin, Document, Cpu, CircleCheck, Warning 
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as AdminAPI from '@/api/admin'
 
 const logType = ref('all')
+const isLoading = ref(false)
+const miniLogs = ref<any[]>([])
+const exceptions = ref<any[]>([])
+const cacheStats = ref<any>({ used: 0, total: 5, percentage: 0 })
 
-const miniLogs = [
-  { id: 1, time: '15:20', user: 'Admin', content: '登录系统', status: '成功' },
-  { id: 2, time: '14:55', user: '张老师', content: '讲义上传', status: '成功' },
-  { id: 3, time: '14:30', user: 'System', content: '清理缓存', status: '成功' },
-  { id: 4, time: '13:10', user: 'Lee', content: '密码修改', status: '失败' }
-]
+onMounted(() => {
+  fetchLogs()
+  fetchExceptions()
+  fetchCacheStats()
+})
 
-const exceptions = ref([
-  { id: 1, type: '存储连接超时', time: '15:21', scope: '讲义上传模块' },
-  { id: 2, type: '数据库慢查询', time: '14:00', scope: '全局统计' }
-])
-
-const refreshStatus = () => ElMessage.success('运维状态已更新')
-
-const clearAllCache = () => {
-  ElMessageBox.confirm('确定要清理所有系统缓存吗？这将导致短时间内响应变慢。', '危险操作', {
-    confirmButtonText: '确定清理',
-    confirmButtonClass: 'el-button--danger',
-    type: 'error'
-  }).then(() => ElMessage.success('已启动全量缓存清理计划'))
+async function fetchLogs() {
+  try {
+    isLoading.value = true
+    const res = await AdminAPI.getSystemLogs({ type: logType.value, limit: 10 })
+    miniLogs.value = ((res as any)?.data || []).slice(0, 10)
+  } catch (error) {
+    console.error('获取日志失败:', error)
+  } finally {
+    isLoading.value = false
+  }
 }
 
-const clearExpiredCache = () => ElMessage.success('过期缓存清理完成')
+async function fetchExceptions() {
+  try {
+    const res = await AdminAPI.getSystemExceptions()
+    exceptions.value = ((res as any)?.data || [])
+  } catch (error) {
+    console.error('获取异常失败:', error)
+  }
+}
+
+async function fetchCacheStats() {
+  try {
+    const res = await AdminAPI.getCacheStats()
+    cacheStats.value = (res as any)?.data || { used: 1.2, total: 5, percentage: 24 }
+  } catch (error) {
+    cacheStats.value = { used: 1.2, total: 5, percentage: 24 }
+  }
+}
+
+const refreshStatus = async () => {
+  await fetchLogs()
+  await fetchExceptions()
+  await fetchCacheStats()
+  ElMessage.success('运维状态已更新')
+}
+
+const clearAllCache = async () => {
+  try {
+    await ElMessageBox.confirm('确定要清理所有系统缓存吗？这将导致短时间内响应变慢。', '危险操作', {
+      confirmButtonText: '确定清理',
+      confirmButtonClass: 'el-button--danger',
+      type: 'error'
+    })
+    await AdminAPI.clearAllCache()
+    ElMessage.success('已启动全量缓存清理计划')
+  } catch (err) {}
+}
+
+const clearExpiredCache = async () => {
+  try {
+    await AdminAPI.clearExpiredCache()
+    ElMessage.success('过期缓存清理完成')
+  } catch (err) {}
+}
 </script>
 
 <style scoped>

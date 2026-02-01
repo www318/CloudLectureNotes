@@ -168,7 +168,7 @@ onMounted(() => {
 async function fetchUserInfo() {
   try {
     const res: any = await UserAPI.getUserProfile()
-    userInfo.value = res.data
+    userInfo.value = res
   } catch (error) {
     console.error('获取用户信息失败', error)
   }

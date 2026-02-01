@@ -263,7 +263,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, markRaw } from 'vue'
 import { ElMessage } from 'element-plus'
 import { 
   Camera, User, ArrowRight, Document, Setting,
@@ -278,13 +278,13 @@ const isEditing = ref(false)
 const isLoading = ref(false)
 
 const menuItems = [
-  { key: 'info', label: '基本信息', icon: User },
-  { key: 'security', label: '账号安全', icon: Key },
-  { key: 'storage', label: '存储中心', icon: Cloudy },
-  { key: 'uploads', label: '上传历史', icon: Document },
-  { key: 'history', label: '操作动态', icon: Timer },
-  { key: 'achievements', label: '荣誉勋章', icon: Medal },
-  { key: 'preferences', label: '个性化设置', icon: Setting },
+  { key: 'info', label: '基本信息', icon: markRaw(User) },
+  { key: 'security', label: '账号安全', icon: markRaw(Key) },
+  { key: 'storage', label: '存储中心', icon: markRaw(Cloudy) },
+  { key: 'uploads', label: '上传历史', icon: markRaw(Document) },
+  { key: 'history', label: '操作动态', icon: markRaw(Timer) },
+  { key: 'achievements', label: '荣誉勋章', icon: markRaw(Medal) },
+  { key: 'preferences', label: '个性化设置', icon: markRaw(Setting) },
 ]
 
 const profileForm = reactive({
@@ -366,7 +366,7 @@ async function handleSaveProfile() {
 
 async function fetchUploads() {
   const res = await LectureAPI.getLectures({ type: 'mine' })
-  myUploads.value = res.data || []
+  myUploads.value = (res as any[]) || []
 }
 
 async function fetchHistory() {
@@ -377,17 +377,17 @@ async function fetchHistory() {
 
 async function fetchDevices() {
   const res = await UserAPI.getLoginDevices()
-  loginDevices.value = res.data || []
+  loginDevices.value = (res as any[]) || []
 }
 
 async function fetchStorage() {
   const res = await UserAPI.getStorageInfo()
-  storageBreakdown.value = res.data.breakdown || []
+  storageBreakdown.value = (res as any)?.breakdown || []
 }
 
 async function fetchMedals() {
   const res = await UserAPI.getMedals()
-  teacherMedals.value = res.data || []
+  teacherMedals.value = (res as any[]) || []
 }
 </script>
 

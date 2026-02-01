@@ -10,11 +10,11 @@
           </div>
           <div class="summary-item">
             <span class="label">总学生数</span>
-            <span class="value">125</span>
+            <span class="value">{{ stats.totalStudents }}</span>
           </div>
           <div class="summary-item">
             <span class="label">今日活跃</span>
-            <span class="value">25</span>
+            <span class="value">{{ stats.todayActive }}</span>
           </div>
         </div>
       </div>
@@ -71,7 +71,6 @@
       </el-scrollbar>
     </div>
 
-    <!-- Class Detail Dialog -->
     <el-dialog
       v-model="classDetailVisible"
       :title="selectedClass?.name + ' - 班级详情'"
@@ -81,7 +80,7 @@
       <div class="class-detail-body">
         <el-tabs type="border-card">
           <el-tab-pane label="学生名单">
-            <el-table :data="students.filter(s => s.class === selectedClass?.name || selectedClass?.name.includes(s.class))" size="small">
+            <el-table :data="students" size="small">
               <el-table-column prop="name" label="姓名" width="100" />
               <el-table-column prop="id" label="学号" width="120" />
               <el-table-column prop="duration" label="总学时" />
@@ -127,53 +126,57 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, reactive } from 'vue'
 import { Plus, ArrowRight, Download } from '@element-plus/icons-vue'
+import * as ClassAPI from '@/api/class'
 
-const classes = ref([
-  { 
-    id: 'C001', 
-    name: '软件2101班', 
-    count: 45, 
-    progress: 78, 
-    activeCount: 12,
-    teacher: '王教授',
-    lastActive: '10分钟前'
-  },
-  { 
-    id: 'C002', 
-    name: '计科2102班', 
-    count: 38, 
-    progress: 62, 
-    activeCount: 5,
-    teacher: '张老师',
-    lastActive: '1小时前'
-  },
-  { 
-    id: 'C003', 
-    name: '人工智能22班', 
-    count: 42, 
-    progress: 45, 
-    activeCount: 8,
-    teacher: '李讲师',
-    lastActive: '昨天'
-  }
-])
-
-const students = [
-  { id: '2025001', name: '张三', duration: '12h 30m', views: 45, class: '软件2101', isOnline: true },
-  { id: '2025002', name: '李四', duration: '10h 15m', views: 32, class: '软件2101', isOnline: false },
-  { id: '2025003', name: '王五', duration: '8h 45m', views: 28, class: '计科2102', isOnline: true },
-  { id: '2025004', name: '赵六', duration: '6h 20m', views: 15, class: '人工智能22', isOnline: false }
-]
-
+const classes = ref<any[]>([])
+const students = ref<any[]>([])
 const classDetailVisible = ref(false)
 const selectedClass = ref<any>(null)
+const loading = ref(false)
 
-const showClassDetail = (c: any) => {
+const stats = reactive({
+  totalStudents: 0,
+  todayActive: 0
+})
+
+const loadClasses = async () => {
+  loading.value = true
+  try {
+    const classesRes = await ClassAPI.getClasses()
+    const statsRes = await ClassAPI.getClassStats()
+    
+    const classesData = classesRes as any
+    classes.value = (classesData?.data || classesData || []) as any[]
+    
+    const statsData = statsRes as any
+    const statsObj = statsData?.data || statsData || {}
+    stats.totalStudents = statsObj?.totalStudents || 0
+    stats.todayActive = statsObj?.todayActive || 0
+  } catch (e) {
+    console.error('加载班级数据失败:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+const showClassDetail = async (c: any) => {
   selectedClass.value = { ...c }
   classDetailVisible.value = true
+  
+  try {
+    const res = await ClassAPI.getClassStudents(c.id)
+    const resData = res as any
+    students.value = (resData?.data || resData || []) as any[]
+  } catch (e) {
+    console.error('加载学生数据失败:', e)
+  }
 }
+
+onMounted(() => {
+  loadClasses()
+})
 </script>
 
 <style scoped>

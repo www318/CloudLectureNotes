@@ -65,23 +65,39 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { Delete, Search, Document, View, CircleClose } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
+import * as HistoryAPI from '@/api/history'
 
 const searchKey = ref('')
+const historyList = ref<any[]>([])
+const isLoading = ref(false)
 
-const historyList = ref([
-  { id: '1', title: 'SpringBoot实战教程 V2.1', teacher: '张教授', time: '2026-01-20 15:30', duration: '45min', color: '#409eff' },
-  { id: '2', title: 'Vue3 前端工程化指南', teacher: '李老师', time: '2026-01-20 10:15', duration: '20min', color: '#67c23a' },
-  { id: '3', title: '计算机网络核心考点', teacher: '王博导', time: '2026-01-19 16:40', duration: '1.5h', color: '#e6a23c' },
-  { id: '4', title: '算法：从入门到精通', teacher: '张教授', time: '2026-01-19 09:12', duration: '35min', color: '#f56c6c' },
-  { id: '5', title: '操作系统原理(下)', teacher: '刘教授', time: '2026-01-18 14:00', duration: '50min', color: '#909399' }
-])
+onMounted(() => {
+  fetchHistory()
+})
+
+watch(searchKey, () => {
+  fetchHistory()
+})
+
+async function fetchHistory() {
+  try {
+    isLoading.value = true
+    const res = await HistoryAPI.getHistory({ q: searchKey.value || undefined })
+    historyList.value = (res as any[]) || []
+  } catch (error) {
+    console.error('获取学习历史失败:', error)
+  } finally {
+    isLoading.value = false
+  }
+}
 
 const filteredHistory = computed(() => {
   if (!searchKey.value) return historyList.value
-  return historyList.value.filter(h => h.title.toLowerCase().includes(searchKey.value.toLowerCase()))
+  const q = searchKey.value.toLowerCase()
+  return historyList.value.filter(h => h.title?.toLowerCase().includes(q))
 })
 
 const groupedHistory = computed(() => {
@@ -94,12 +110,13 @@ const groupedHistory = computed(() => {
   return groups
 })
 
-const clearHistory = () => {
-  ElMessageBox.confirm('确定要清空所有学习足迹吗？', '提示', { type: 'warning' })
-    .then(() => {
-      historyList.value = []
-      ElMessage.success('已清空')
-    })
+const clearHistory = async () => {
+  try {
+    await ElMessageBox.confirm('确定要清空所有学习足迹吗？', '提示', { type: 'warning' })
+    await HistoryAPI.clearHistory()
+    historyList.value = []
+    ElMessage.success('已清空')
+  } catch (err) {}
 }
 
 const deleteItem = (id: string) => {

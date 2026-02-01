@@ -95,7 +95,7 @@
         </template>
         
         <div v-else class="empty-detail">
-          <el-icon :size="64" color="#E4E7ED"><Message /></el-icon>
+          <el-icon :size="64" color="#E4E7ED"><MessageIcon /></el-icon>
           <p>请选择消息查看内容</p>
         </div>
       </div>
@@ -108,71 +108,80 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   Bell, ChatDotRound, Document, Search, 
-  Collection, Avatar, Message 
+  Collection, Avatar, Message as MessageIcon 
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { getMessages, markAsRead, deleteMessage, type Message as MessageType } from '@/api/messages'
 
 const router = useRouter()
 const activeTab = ref('all')
 const searchQuery = ref('')
-const selectedMsg = ref<any>(null)
+const selectedMsg = ref<MessageType | null>(null)
+const loading = ref(true)
 
-const messages = ref([
-  {
-    id: 1,
-    type: 'system',
-    title: '账户安全提醒',
-    summary: '您的账户于今日 10:24 在新设备登录，如非本人操作请及时修改密码。',
-    content: '亲爱的同学：\n\n您的账号刚才在新的设备（MacBook Pro / Chrome）上登录成功。如果这是您本人的操作，您可以忽略此提醒。\n\n如果这并非您的操作，请立即前往“个人中心-安全设置”修改登录密码，或联系系统管理员冻结账号。',
-    time: '2025-01-28 10:25',
-    isRead: false,
-    link: '/student/profile'
-  },
-  {
-    id: 2,
-    type: 'reply',
-    title: '李老师回复了你的问题',
-    summary: '关于“SpringBoot自动配置加载顺序”的提问已有回复。',
-    content: '陈同学，你好！\n\n关于你提到的 Starter 加载顺序问题，通常 Spring Boot 会按照字母顺序扫描加载。如果你需要显示声明，@AutoConfigureOrder 是有效的，它的值越小优先级越高。\n\n更多细节我已经补充在讲义第 3 页的侧边批注中了，你可以去看看。',
-    time: '2025-01-27 15:40',
-    isRead: false,
-    link: '/student/annotate/1'
-  },
-  {
-    id: 3,
-    type: 'homework',
-    title: '新课件上传通知',
-    summary: '张教授上传了《分布式系统》新课件，请及时预习。',
-    content: '各位同学：\n\n下周我们要开始讨论“Raft 一致性算法”，相关的预习讲义已经上传至讲义库。请大家务必在课前完成前 10 页的阅读，并对选票瓜分（Split Vote）逻辑进行思考。',
-    time: '2025-01-27 09:00',
-    isRead: true,
-    link: '/student/lectures'
+const messages = ref<MessageType[]>([])
+
+const transformMessage = (msg: any): MessageType => ({
+  id: msg.id,
+  title: msg.title,
+  content: msg.content,
+  type: msg.type || 'system',
+  isRead: msg.isRead || false,
+  createdAt: msg.createdAt || msg.time,
+  summary: msg.summary || msg.content?.substring(0, 50),
+  link: msg.link
+})
+
+const loadMessages = async () => {
+  loading.value = true
+  try {
+    const typeMap: Record<string, string> = { all: undefined, system: 'system', homework: 'homework', reply: 'grade' }
+    const res = await getMessages({ type: typeMap[activeTab.value], limit: 50 })
+    messages.value = (res.data || []).map(transformMessage)
+    if (messages.value.length > 0 && !selectedMsg.value) {
+      selectedMsg.value = messages.value[0]
+    }
+  } catch (e) {
+    console.error('Failed to load messages:', e)
+  } finally {
+    loading.value = false
   }
-])
+}
 
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead).length)
 
 const filteredMessages = computed(() => {
   let list = messages.value
   if (activeTab.value !== 'all') {
-    list = list.filter(m => m.type === activeTab.value)
+    const typeMap: Record<string, string> = { system: 'system', homework: 'homework', reply: 'grade' }
+    list = list.filter(m => m.type === typeMap[activeTab.value])
   }
   if (searchQuery.value) {
     const q = searchQuery.value.toLowerCase()
-    list = list.filter(m => m.title.toLowerCase().includes(q) || m.summary.toLowerCase().includes(q))
+    list = list.filter(m => 
+      (m.title || '').toLowerCase().includes(q) || 
+      (m.summary || '').toLowerCase().includes(q)
+    )
   }
   return list
 })
 
-const selectMessage = (msg: any) => {
+const selectMessage = async (msg: Message) => {
   selectedMsg.value = msg
-  msg.isRead = true
+  if (!msg.isRead) {
+    try {
+      await markAsRead(msg.id)
+      msg.isRead = true
+    } catch (e) {
+      console.error('Failed to mark as read:', e)
+    }
+  }
 }
 
-const getSenderName = (msg: any) => {
+const getSenderName = (msg: Message) => {
   if (msg.type === 'system') return '系统安全中心'
   if (msg.type === 'homework') return '教学办公室'
-  return '教师：李老师'
+  return '教师'
 }
 
 const formatShortTime = (time: string) => {
@@ -181,7 +190,9 @@ const formatShortTime = (time: string) => {
   return datePart ? datePart.substring(5) : ''
 }
 
-const markAllAsRead = () => {
+const markAllAsRead = async () => {
+  const unread = messages.value.filter(m => !m.isRead)
+  await Promise.all(unread.map(m => markAsRead(m.id).catch(() => null)))
   messages.value.forEach(m => m.isRead = true)
   ElMessage.success('已全部标记为已读')
 }
@@ -191,9 +202,7 @@ const handleJump = (link: string) => {
 }
 
 onMounted(() => {
-  if (filteredMessages.value.length > 0) {
-    selectedMsg.value = filteredMessages.value[0]
-  }
+  loadMessages()
 })
 </script>
 

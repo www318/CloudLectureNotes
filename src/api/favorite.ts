@@ -1,8 +1,5 @@
 import request from '../utils/request'
 
-/**
- * 获取收藏夹列表
- */
 export function getFavorites() {
   return request({
     url: '/favorites',
@@ -10,11 +7,7 @@ export function getFavorites() {
   })
 }
 
-/**
- * 创建收藏夹
- * @param data 收藏夹信息
- */
-export function createFavorite(data: any) {
+export function createFavorite(data: { name: string; description?: string }) {
   return request({
     url: '/favorites',
     method: 'post',
@@ -22,26 +15,16 @@ export function createFavorite(data: any) {
   })
 }
 
-/**
- * 收藏讲义
- * @param lectureId 讲义ID
- * @param folderId 收藏夹ID
- */
-export function collectLecture(lectureId: string | number, folderId: string | number) {
+export function uncollectLecture(lectureId: number) {
   return request({
-    url: '/favorites/collect',
-    method: 'post',
-    data: { lectureId, folderId }
+    url: `/favorites/lectures/${lectureId}`,
+    method: 'delete'
   })
 }
 
-/**
- * 取消收藏
- * @param lectureId 讲义ID
- */
-export function uncollectLecture(lectureId: string | number) {
+export function getMyHistory() {
   return request({
-    url: `/favorites/collect/${lectureId}`,
-    method: 'delete'
+    url: '/student/courses',
+    method: 'get'
   })
 }

@@ -144,7 +144,7 @@ import {
   Message 
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import * as MessageAPI from '@/api/message'
+import * as MessageAPI from '@/api/messages'
 
 const router = useRouter()
 const activeTab = ref('all')
@@ -171,7 +171,7 @@ async function fetchMessages() {
       type: activeTab.value === 'all' ? undefined : activeTab.value,
       q: searchQuery.value
     })
-    messages.value = res.data || []
+    messages.value = (res as any[]) || []
     
     // 默认选中第一条
     if (messages.value.length > 0 && !selectedMsg.value) {

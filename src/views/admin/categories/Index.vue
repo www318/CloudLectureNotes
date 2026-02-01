@@ -126,53 +126,41 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { 
   Plus, Delete, Refresh, Search, Folder, FolderOpened, 
   MoreFilled, ArrowRight 
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as CategoriesAPI from '@/api/categories'
 
 const filterText = ref('')
 const treeRef = ref<any>()
 const selectedNode = ref<any>(null)
 const nodePath = ref<string[]>([])
+const isLoading = ref(false)
 
-const categoryData = ref([
-  {
-    id: 1,
-    label: '计算机科学',
-    sort: 1,
-    fileCount: 328,
-    children: [
-      {
-        id: 4,
-        label: '本科',
-        sort: 1,
-        fileCount: 216,
-        children: [
-          { id: 9, label: 'Java开发', sort: 1, fileCount: 89 },
-          { id: 10, label: '前端框架', sort: 2, fileCount: 76 }
-        ]
-      },
-      { id: 5, label: '研究生', sort: 2, fileCount: 112 }
-    ]
-  },
-  {
-    id: 2,
-    label: '汉语言文学',
-    sort: 2,
-    fileCount: 186,
-    children: [
-      { id: 6, label: '古代文学', sort: 1, fileCount: 95 },
-      { id: 7, label: '现代文学', sort: 2, fileCount: 91 }
-    ]
-  }
-])
+const categoryData = ref<any[]>([])
 
 const defaultProps = {
   children: 'children',
   label: 'label'
+}
+
+onMounted(() => {
+  fetchCategories()
+})
+
+async function fetchCategories() {
+  try {
+    isLoading.value = true
+    const res = await CategoriesAPI.getCategories()
+    categoryData.value = (res as any[]) || []
+  } catch (error) {
+    console.error('获取分类失败:', error)
+  } finally {
+    isLoading.value = false
+  }
 }
 
 watch(filterText, (val) => {
@@ -181,7 +169,7 @@ watch(filterText, (val) => {
 
 const filterNode = (value: string, data: any) => {
   if (!value) return true
-  return data.label.includes(value)
+  return data.label?.toLowerCase().includes(value.toLowerCase())
 }
 
 const handleNodeClick = (data: any, node: any) => {
@@ -195,30 +183,75 @@ const handleNodeClick = (data: any, node: any) => {
   nodePath.value = path
 }
 
-const handleCommand = (cmd: string, data: any) => {
+const handleCommand = async (cmd: string, data: any) => {
   if (cmd === 'delete') {
-    confirmDelete()
+    confirmDelete(data)
+  } else if (cmd === 'add') {
+    handleAddSub(data)
+  } else if (cmd === 'edit') {
+    selectedNode.value = { ...data }
   } else {
     ElMessage.info(`执行操作: ${cmd}`)
   }
 }
 
-const confirmDelete = () => {
-  if (selectedNode.value.children?.length > 0 || selectedNode.value.fileCount > 0) {
+const confirmDelete = async (node?: any) => {
+  const target = node || selectedNode.value
+  if (!target) return
+  
+  if (target.children?.length > 0 || target.fileCount > 0) {
     ElMessageBox.alert('该分类下仍有子分类或讲义，请先清理后再试。', '无法删除', { type: 'error' })
     return
   }
-  ElMessageBox.confirm('确定要删除该分类吗？此操作不可逆。', '警告', { type: 'warning' })
-    .then(() => ElMessage.success('删除成功'))
+  
+  try {
+    await ElMessageBox.confirm('确定要删除该分类吗？此操作不可逆。', '警告', { type: 'warning' })
+    await CategoriesAPI.deleteCategory(target.id)
+    ElMessage.success('删除成功')
+    selectedNode.value = null
+    fetchCategories()
+  } catch (err) {}
 }
 
-const saveNode = () => {
-  ElMessage.success('分类信息已保存')
+const saveNode = async () => {
+  if (!selectedNode.value) return
+  try {
+    await CategoriesAPI.updateCategory(selectedNode.value.id, {
+      label: selectedNode.value.label,
+      sort: selectedNode.value.sort
+    })
+    ElMessage.success('分类信息已保存')
+    fetchCategories()
+  } catch (err) {}
 }
 
-const handleAddRoot = () => ElMessage.info('新增根分类')
-const handleAddSub = () => ElMessage.info('新增子分类')
-const refreshTree = () => ElMessage.success('已刷新分类数据')
+const handleAddRoot = async () => {
+  const label = '新分类'
+  try {
+    await CategoriesAPI.createCategory({ label, sort: 99 })
+    ElMessage.success('根分类创建成功')
+    fetchCategories()
+  } catch (err) {}
+}
+
+const handleAddSub = async (node?: any) => {
+  const target = node || selectedNode.value
+  if (!target) {
+    ElMessage.warning('请先选择一个分类')
+    return
+  }
+  const label = '新子分类'
+  try {
+    await CategoriesAPI.createCategory({ parentId: target.id, label, sort: 99 })
+    ElMessage.success('子分类创建成功')
+    fetchCategories()
+  } catch (err) {}
+}
+
+const refreshTree = async () => {
+  await fetchCategories()
+  ElMessage.success('已刷新分类数据')
+}
 </script>
 
 <style scoped>

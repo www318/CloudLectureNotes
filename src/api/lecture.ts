@@ -1,10 +1,6 @@
 import request from '../utils/request'
 
-/**
- * 获取讲义列表
- * @param params 筛选参数
- */
-export function getLectures(params?: any) {
+export function getLectures(params?: { q?: string; sort?: string; page?: number; limit?: number }) {
   return request({
     url: '/lectures',
     method: 'get',
@@ -12,94 +8,138 @@ export function getLectures(params?: any) {
   })
 }
 
-/**
- * 获取讲义详情
- * @param id 讲义ID
- */
-export function getLectureDetail(id: string | number) {
+export function getPublishedCourses() {
   return request({
-    url: `/lectures/${id}`,
+    url: '/courses/published',
     method: 'get'
   })
 }
 
-/**
- * 上传讲义
- * @param data 讲义表单数据
- */
-export function uploadLecture(data: FormData) {
+export function getCourseById(id: number) {
   return request({
-    url: '/lectures/upload',
-    method: 'post',
-    data,
-    headers: { 'Content-Type': 'multipart/form-data' }
+    url: `/courses/${id}`,
+    method: 'get'
   })
 }
 
-/**
- * 更新讲义 (在线编辑保存)
- * @param id 讲义ID
- * @param data 更新内容
- */
-export function updateLecture(id: string | number, data: any) {
+export function enrollCourse(id: number) {
   return request({
-    url: `/lectures/${id}`,
+    url: `/courses/${id}/enroll`,
+    method: 'post'
+  })
+}
+
+export function dropCourse(id: number) {
+  return request({
+    url: `/courses/${id}/enroll`,
+    method: 'delete'
+  })
+}
+
+export function getCourseStudents(id: number) {
+  return request({
+    url: `/courses/${id}/students`,
+    method: 'get'
+  })
+}
+
+export function createCourse(data: any) {
+  return request({
+    url: '/courses',
+    method: 'post',
+    data
+  })
+}
+
+export function updateCourse(id: number, data: any) {
+  return request({
+    url: `/courses/${id}`,
     method: 'put',
     data
   })
 }
 
-/**
- * 删除讲义
- * @param id 讲义ID
- */
-export function deleteLecture(id: string | number) {
+export function deleteCourse(id: number) {
+  return request({
+    url: `/courses/${id}`,
+    method: 'delete'
+  })
+}
+
+export function getCourseHomework(courseId: number) {
+  return request({
+    url: `/homework/course/${courseId}`,
+    method: 'get'
+  })
+}
+
+export function submitHomework(homeworkId: number, data: { content?: string; fileUrl?: string }) {
+  return request({
+    url: `/homework/${homeworkId}/submit`,
+    method: 'post',
+    data
+  })
+}
+
+export function getHomeworkSubmissions(homeworkId: number) {
+  return request({
+    url: `/homework/${homeworkId}/submissions`,
+    method: 'get'
+  })
+}
+
+export function getCourseGrades(courseId: number) {
+  return request({
+    url: `/grades/courses/${courseId}`,
+    method: 'get'
+  })
+}
+
+export function gradeSubmission(submissionId: number, data: { score: number; comment?: string }) {
+  return request({
+    url: `/grades/submissions/${submissionId}`,
+    method: 'post',
+    data
+  })
+}
+
+export function getCourseAnnouncements(courseId: number) {
+  return request({
+    url: `/announcements/courses/${courseId}`,
+    method: 'get'
+  })
+}
+
+export function createAnnouncement(data: any) {
+  return request({
+    url: '/announcements',
+    method: 'post',
+    data
+  })
+}
+
+export function uploadLecture(data: FormData) {
+  return request({
+    url: '/lectures',
+    method: 'post',
+    data,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+export function deleteLecture(id: number) {
   return request({
     url: `/lectures/${id}`,
     method: 'delete'
   })
 }
 
-/**
- * 获取下载任务列表
- */
-export function getDownloadTasks() {
+export function updateLecture(id: number, data: any) {
   return request({
-    url: '/lectures/downloads',
-    method: 'get'
-  })
-}
-
-/**
- * 提交批注
- * @param lectureId 讲义ID
- * @param data 批注数据
- */
-export function submitAnnotation(lectureId: string | number, data: any) {
-  return request({
-    url: `/lectures/${lectureId}/annotations`,
-    method: 'post',
+    url: `/lectures/${id}`,
+    method: 'put',
     data
-  })
-}
-
-/**
- * 获取讲义批注
- * @param lectureId 讲义ID
- */
-export function getAnnotations(lectureId: string | number) {
-  return request({
-    url: `/lectures/${lectureId}/annotations`,
-    method: 'get'
-  })
-}
-
-/**
- * 获取讲义热度榜单
- */
-export function getLectureRank() {
-  return request({
-    url: '/rank/lectures',
-    method: 'get'
   })
 }
