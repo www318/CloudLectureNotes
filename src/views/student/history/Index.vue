@@ -31,7 +31,7 @@
             <div class="history-group-cards">
               <div v-for="item in group" :key="item.id" class="history-card-item">
                 <div class="item-time">{{ item.timeOnly }}</div>
-                <div class="item-main" @click="$router.push('/student/annotate/' + item.id)">
+                <div class="item-main" @click="router.push('/student/annotate/' + item.id)">
                   <div class="item-icon" :style="{ background: item.color + '15', color: item.color }">
                     <el-icon :size="20"><Document /></el-icon>
                   </div>
@@ -57,7 +57,7 @@
       <!-- Empty State -->
       <div v-else class="empty-state">
         <el-empty description="尚无学习足迹，快去开始你的第一课吧" :image-size="200">
-          <el-button type="primary" round @click="$router.push('/student/lectures')">立即出发</el-button>
+          <el-button type="primary" round @click="router.push('/student/lectures')">立即出发</el-button>
         </el-empty>
       </div>
     </div>
@@ -66,10 +66,12 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Delete, Search, Document, View, CircleClose } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import * as HistoryAPI from '@/api/history'
 
+const router = useRouter()
 const searchKey = ref('')
 const historyList = ref<any[]>([])
 const isLoading = ref(false)

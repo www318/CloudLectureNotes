@@ -108,13 +108,24 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, markRaw } from 'vue'
+import { useRouter } from 'vue-router'
 import { Document, User, View, Plus, Reading } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import * as TeacherAPI from '@/api/teacher'
 import * as CourseAPI from '@/api/course'
 import * as UserAPI from '@/api/user'
 
-const userInfo = ref<any>({})
+const router = useRouter()
+
+interface DashboardStats {
+  title: string;
+  value: number | string;
+  icon: any;
+  color: string;
+  bg: string;
+}
+
+const userInfo = ref<Record<string, any>>({})
 const myCourses = ref<any[]>([])
 const myStudents = ref<any[]>([])
 const recentSubmissions = ref<any[]>([])
@@ -131,7 +142,7 @@ const courseForm = reactive({
   published: true
 })
 
-const stats = computed(() => [
+const stats = computed<DashboardStats[]>(() => [
   { title: '教授课程', value: myCourses.value.length, icon: markRaw(Document), color: '#409EFF', bg: '#ecf5ff' },
   { title: '学生总数', value: myStudents.value.length, icon: markRaw(User), color: '#67C23A', bg: '#f0f9eb' },
   { title: '待批改', value: pendingHomeworks.value, icon: markRaw(Reading), color: '#E6A23C', bg: '#fdf6ec' },
@@ -160,9 +171,9 @@ async function fetchData() {
       students: c.students || 0,
       homeworkCount: 0
     }))
-    myStudents.value = (studentsRes as any[]) || []
-    pendingHomeworks.value = (pendingRes as any)?.count || 0
-    recentSubmissions.value = ((submissionsRes as any[]) || []).slice(0, 5)
+    myStudents.value = (studentsRes as unknown as any[]) || []
+    pendingHomeworks.value = (pendingRes as unknown as { count: number })?.count || 0
+    recentSubmissions.value = ((submissionsRes as unknown as any[]) || []).slice(0, 5)
   } catch (error: any) {
     console.error('获取数据失败:', error)
   } finally {
@@ -175,7 +186,7 @@ async function createCourse() {
     ElMessage.warning('请输入课程名称')
     return
   }
-  
+
   try {
     creating.value = true
     await CourseAPI.createCourse(courseForm)
@@ -192,15 +203,15 @@ async function createCourse() {
 }
 
 function viewCourse(course: any) {
-  ElMessage.info(`查看课程: ${course.name}`)
+  router.push(`/teacher/class-mgmt?id=${course.id}`)
 }
 
 function addHomework(course: any) {
-  ElMessage.info(`为课程 ${course.name} 布置作业`)
+  router.push(`/teacher/homework?courseId=${course.id}&action=create`)
 }
 
 function gradeSubmission(submission: any) {
-  ElMessage.info(`评分: ${submission.homeworkTitle}`)
+  router.push(`/teacher/homework?submissionId=${submission.id}&action=grade`)
 }
 </script>
 

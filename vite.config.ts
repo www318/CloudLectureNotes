@@ -10,13 +10,26 @@ export default defineConfig({
     vue(),
     vueDevTools(),
   ],
+  define: {
+    'global': 'globalThis',
+    'process.env': {},
+  },
+  optimizeDeps: {
+    include: [
+      'pdfjs-dist',
+    ],
+    exclude: []
+  },
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080', // 后端 SpringBoot 服务地址
+        target: 'http://localhost:8080',
         changeOrigin: true
-        // 如果后端接口本身不带 /api 前缀，才需要开启下面的 rewrite
-        // rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      '/ws': {
+        target: 'ws://localhost:8080',
+        ws: true,
+        changeOrigin: true
       }
     }
   },

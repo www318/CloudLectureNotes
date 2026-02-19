@@ -11,12 +11,12 @@
       <div class="login-visual">
         <div class="visual-content">
           <el-icon :size="64" color="#fff"><Cloudy /></el-icon>
-          <h2 class="visual-title">智慧讲义 · 开启高效学习</h2>
-          <p class="visual-desc">一站式数字化讲义闭环管理，让知识沉淀更简单。</p>
+          <h2 class="visual-title">云讲义平台 · 数字化学习领航者</h2>
+          <p class="visual-desc">一站式数字化讲义闭环管理，实现讲义云端共享与高效协作。</p>
           <div class="feature-list">
-            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 多维批注互动</div>
-            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 智能数据分析</div>
-            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 极速版本迭代</div>
+            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 云端实时同步</div>
+            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 智能笔记批注</div>
+            <div class="feature-item"><el-icon><CircleCheck /></el-icon> 教学资源共享</div>
           </div>
         </div>
       </div>

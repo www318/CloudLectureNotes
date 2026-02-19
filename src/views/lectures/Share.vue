@@ -71,8 +71,8 @@
                   </el-form-item>
                   <el-form-item label="分享范围">
                     <el-radio-group v-model="shareScope">
-                      <el-radio label="selected">仅选中学生</el-radio>
-                      <el-radio label="class">该班级全体学生</el-radio>
+                      <el-radio value="selected">仅选中学生</el-radio>
+                      <el-radio value="class">该班级全体学生</el-radio>
                     </el-radio-group>
                   </el-form-item>
                   <div class="actions">

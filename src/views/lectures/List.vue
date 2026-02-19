@@ -6,10 +6,11 @@
         <div class="left">
           <el-input
             v-model="searchQuery"
-            placeholder="搜索讲义名称、标签或版本备注..."
+            placeholder="搜索讲义名称、文件名或标签..."
             :prefix-icon="Search"
             style="width: 320px"
             clearable
+            @keyup.enter="refreshList"
           />
           <el-button :icon="Filter" @click="showAdvancedFilter = !showAdvancedFilter" class="ml-10">
             高级筛选
@@ -17,6 +18,10 @@
           </el-button>
         </div>
         <div class="right">
+          <el-button plain @click="goToHomework">
+            <el-icon><EditPen /></el-icon>
+            作业管理
+          </el-button>
           <el-button type="primary" :icon="Upload" @click="uploadDialogVisible = true">上传讲义</el-button>
           <el-button :icon="Refresh" circle @click="refreshList" />
         </div>
@@ -33,8 +38,8 @@
             </el-form-item>
             <el-form-item label="分享状态">
               <el-checkbox-group v-model="filter.status">
-                <el-checkbox label="published">已发布</el-checkbox>
-                <el-checkbox label="unshared">未分享</el-checkbox>
+                <el-checkbox value="published">已发布</el-checkbox>
+                <el-checkbox value="unshared">未分享</el-checkbox>
               </el-checkbox-group>
             </el-form-item>
             <el-form-item label="更新时间">
@@ -55,8 +60,8 @@
           <span class="total-text">全部讲义 ({{ lectures.length }})</span>
           <el-divider direction="vertical" />
           <el-radio-group v-model="viewMode" size="small">
-            <el-radio-button label="table"><el-icon><Menu /></el-icon></el-radio-button>
-            <el-radio-button label="card"><el-icon><Grid /></el-icon></el-radio-button>
+            <el-radio-button value="table"><el-icon><Menu /></el-icon></el-radio-button>
+            <el-radio-button value="card"><el-icon><Grid /></el-icon></el-radio-button>
           </el-radio-group>
         </div>
         <div class="view-sort">
@@ -71,9 +76,9 @@
 
       <!-- Table View -->
       <el-card v-if="viewMode === 'table'" shadow="never" class="table-card mt-10">
-        <el-table 
-          :data="lectures" 
-          style="width: 100%" 
+        <el-table
+          :data="lectures"
+          style="width: 100%"
           @selection-change="handleSelectionChange"
           highlight-current-row
         >
@@ -114,11 +119,11 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="status" label="状态" width="100">
+          <el-table-column prop="status" label="审核状态" width="100">
             <template #default="{ row }">
-              <el-badge :is-dot="row.status === '已发布'" :type="getStatusType(row.status)">
-                <span class="status-text">{{ row.status }}</span>
-              </el-badge>
+              <el-tag :type="getApprovalStatusType(row.status)" size="small">
+                {{ getApprovalStatusText(row.status) }}
+              </el-tag>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="200" fixed="right">
@@ -132,8 +137,9 @@
                   <template #dropdown>
                     <el-dropdown-menu>
                       <el-dropdown-item :icon="Share" @click="handleShare(row)">分享讲义</el-dropdown-item>
-                      <el-dropdown-item :icon="Download">下载源文件</el-dropdown-item>
-                      <el-dropdown-item divided type="danger" :icon="Delete">彻底删除</el-dropdown-item>
+                      <el-dropdown-item :icon="Download" @click="handleDownload(row)">下载源文件</el-dropdown-item>
+                      <el-dropdown-item :icon="VideoCamera" @click="openAddVideoDialog(row)">补发视频</el-dropdown-item>
+                      <el-dropdown-item divided type="danger" :icon="Delete" @click="handleDelete(row)">彻底删除</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -149,12 +155,42 @@
           <el-col v-for="item in lectures" :key="item.id" :span="6">
             <el-card shadow="hover" class="lecture-card" :body-style="{ padding: '0px' }">
               <div class="card-media">
-                <el-image :src="item.cover" fit="cover" class="main-img" />
+                <template v-if="isVideoLecture(item)">
+                  <div 
+                    class="video-preview-container"
+                    @mouseenter="playVideo(item, $event)"
+                    @mouseleave="pauseVideo(item, $event)"
+                  >
+                    <el-image v-if="item.cover" :src="item.cover" fit="cover" class="main-img" />
+                    <div class="has-video-badge">
+                      <el-icon><VideoCamera /></el-icon>
+                      <span>含视频</span>
+                    </div>
+                    <video
+                      v-if="getFirstVideoUrl(item)"
+                      :src="getFirstVideoUrl(item)"
+                      class="video-thumbnail"
+                      muted
+                      preload="metadata"
+                      @loadedmetadata="(e) => console.log('[Teacher Video] Metadata loaded:', (e.target as HTMLVideoElement)?.src)"
+                      @error="(e) => console.error('[Teacher Video] Error loading:', (e.target as HTMLVideoElement)?.src)"
+                    />
+                    <div class="video-overlay">
+                      <el-icon :size="48" class="play-icon"><VideoPlay /></el-icon>
+                    </div>
+                  </div>
+                </template>
+                <template v-else>
+                  <el-image :src="item.cover" fit="cover" class="main-img" />
+                </template>
                 <div class="card-overlay">
                   <el-button type="primary" circle :icon="View" @click="handlePreview(item)" />
                   <el-button type="success" circle :icon="Edit" @click="handleEdit(item)" />
                 </div>
-                <div class="format-badge">{{ item.format }}</div>
+                <div class="format-badge">
+                  <el-icon v-if="isVideoLecture(item)"><VideoCamera /></el-icon>
+                  <span>{{ item.format }}</span>
+                </div>
               </div>
               <div class="card-body">
                 <h4 class="card-title">{{ item.title }}</h4>
@@ -167,6 +203,19 @@
           </el-col>
         </el-row>
       </div>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-container mt-30" v-if="total > pageSize">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="pageSize"
+        layout="prev, pager, next"
+        :total="total"
+        @current-change="refreshList"
+        background
+        class="youth-pagination"
+      />
     </div>
 
     <!-- Batch Action Float Bar -->
@@ -191,7 +240,7 @@
       @closed="resetUploadForm"
     >
       <el-form :model="uploadForm" label-width="100px" label-position="top">
-        <el-form-item label="讲义文件" required>
+        <el-form-item label="讲义文档" required>
           <el-upload
             class="lecture-uploader"
             drag
@@ -199,15 +248,42 @@
             :auto-upload="false"
             :on-change="handleFileChange"
             :limit="1"
+            accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx"
           >
             <el-icon class="el-icon--upload"><upload-filled /></el-icon>
             <div class="el-upload__text">
               将文件拖到此处，或 <em>点击上传</em>
-              <div class="el-upload__tip">支持 PDF, Word, PPT 格式，文件不超过 50MB</div>
+              <div class="el-upload__tip">支持 PDF, Word, PPT, Excel (≤50MB)</div>
             </div>
           </el-upload>
         </el-form-item>
-        
+
+        <el-form-item label="配套视频 (可选，可多选)">
+          <el-upload
+            class="lecture-uploader"
+            drag
+            action="#"
+            :auto-upload="false"
+            :on-change="handleVideoChange"
+            :limit="10"
+            multiple
+            accept=".mp4,.mov,.avi,.mkv,.wmv"
+          >
+            <el-icon class="el-icon--upload"><VideoCamera /></el-icon>
+            <div class="el-upload__text">
+              将视频拖到此处，或 <em>点击上传</em>
+              <div class="el-upload__tip">支持 MP4, MOV, AVI, MKV, WMV，单个视频≤500MB，最多10个</div>
+            </div>
+          </el-upload>
+          <div v-if="uploadForm.videoFiles.length > 0" class="video-list">
+            <div v-for="(file, index) in uploadForm.videoFiles" :key="index" class="video-item">
+              <el-icon><VideoPlay /></el-icon>
+              <span class="video-name">{{ file.name }}</span>
+              <el-icon class="video-remove" @click="removeVideoFile(index)"><Close /></el-icon>
+            </div>
+          </div>
+        </el-form-item>
+
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="讲义标题" required>
@@ -215,43 +291,120 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="所属课程" required>
-              <el-select v-model="uploadForm.course" placeholder="请选择课程" style="width: 100%">
-                <el-option label="计算机科学" value="cs" />
-                <el-option label="软件工程" value="se" />
+            <el-form-item label="选择课程" required>
+              <el-select
+                v-model="uploadForm.courseId"
+                placeholder="选择课程"
+                style="width: 100%"
+                @change="handleCourseChange"
+              >
+                <el-option
+                  v-for="course in courses"
+                  :key="course.id"
+                  :label="course.name"
+                  :value="course.id"
+                />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
 
-        <el-form-item label="标签设置">
-          <el-select
-            v-model="uploadForm.tags"
-            multiple
-            filterable
-            allow-create
-            default-first-option
-            placeholder="为讲义添加标签，方便搜索"
-            style="width: 100%"
-          >
-            <el-option label="基础课" value="基础" />
-            <el-option label="考研" value="考研" />
-            <el-option label="实战" value="实战" />
-          </el-select>
-        </el-form-item>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="指定班级">
+              <el-select
+                v-model="uploadForm.classId"
+                placeholder="可选：指定班级可见"
+                style="width: 100%"
+                clearable
+              >
+                <el-option
+                  v-for="cls in classes"
+                  :key="cls.id"
+                  :label="cls.name"
+                  :value="cls.id"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="标签设置">
+              <el-select
+                v-model="uploadForm.tags"
+                multiple
+                filterable
+                allow-create
+                default-first-option
+                placeholder="为讲义添加标签"
+                style="width: 100%"
+              >
+                <el-option label="基础课" value="基础" />
+                <el-option label="考研" value="考研" />
+                <el-option label="实战" value="实战" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
 
         <el-form-item label="分享权限">
           <el-radio-group v-model="uploadForm.privacy">
-            <el-radio label="private">仅自己可见</el-radio>
-            <el-radio label="shared">公开分享</el-radio>
-            <el-radio label="class">指定班级可见</el-radio>
+            <el-radio value="private">仅自己可见</el-radio>
+            <el-radio value="shared">公开分享</el-radio>
+            <el-radio value="class">指定班级可见</el-radio>
           </el-radio-group>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="uploadDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="isUploading" @click="submitUpload">
-          开始上传并解析
+          上传讲义
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- Add Video Dialog -->
+    <el-dialog
+      v-model="addVideoDialogVisible"
+      title="补发视频"
+      width="500px"
+    >
+      <el-form label-width="100px" label-position="top">
+        <el-form-item label="讲义信息">
+          <div class="lecture-info">
+            <span class="lecture-title">{{ selectedLecture?.title }}</span>
+            <el-tag v-if="selectedLecture?.fileUrl" type="success" size="small">已有文档</el-tag>
+          </div>
+        </el-form-item>
+        <el-form-item label="上传视频 (可选，可多选)">
+          <el-upload
+            class="lecture-uploader"
+            drag
+            action="#"
+            :auto-upload="false"
+            :on-change="handleResubmitVideoChange"
+            :limit="10"
+            multiple
+            accept=".mp4,.mov,.avi,.mkv,.wmv"
+          >
+            <el-icon class="el-icon--upload"><VideoCamera /></el-icon>
+            <div class="el-upload__text">
+              将视频拖到此处，或 <em>点击上传</em>
+              <div class="el-upload__tip">支持 MP4, MOV, AVI, MKV, WMV，单个视频≤500MB，最多10个</div>
+            </div>
+          </el-upload>
+          <div v-if="resubmitVideoFiles.length > 0" class="video-list">
+            <div v-for="(file, index) in resubmitVideoFiles" :key="index" class="video-item">
+              <el-icon><VideoPlay /></el-icon>
+              <span class="video-name">{{ file.name }}</span>
+              <el-icon class="video-remove" @click="removeResubmitVideoFile(index)"><Close /></el-icon>
+            </div>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="addVideoDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="isAddingVideo" @click="submitAddVideo">
+          确认添加
         </el-button>
       </template>
     </el-dialog>
@@ -259,82 +412,402 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { 
-  Search, Filter, Refresh, Upload, Menu, Grid, View, Edit, 
+import {
+  Search, Filter, Refresh, Upload, Menu, Grid, View, Edit,
   Share, Download, Delete, MoreFilled, ArrowDown, ArrowUp,
-  ChatDotSquare, FolderOpened, MagicStick, UploadFilled
+  ChatDotSquare, FolderOpened, MagicStick, UploadFilled, EditPen,
+  VideoCamera, VideoPlay, Close
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as LectureAPI from '@/api/lecture'
+import * as ClassAPI from '@/api/class'
+import axios from 'axios'
+
+interface LectureItem {
+  id: number;
+  title: string;
+  cover?: string;
+  coverImage?: string;
+  type?: string;
+  format?: string;
+  version: string;
+  views: number;
+  viewCount?: number;
+  comments: number;
+  status: string;
+  isNew: boolean;
+  tags: string[];
+  fileUrl?: string;
+  originalFilename?: string;
+  videos?: { videoUrl?: string; videoType?: string; originalFilename?: string }[];
+}
 
 const router = useRouter()
 const viewMode = ref('table')
 const searchQuery = ref('')
 const showAdvancedFilter = ref(false)
 const uploadDialogVisible = ref(false)
+const addVideoDialogVisible = ref(false)
 const isUploading = ref(false)
+const isAddingVideo = ref(false)
 const sortBy = ref('update')
-const selection = ref<any[]>([])
-const lectures = ref<any[]>([])
+const selection = ref<LectureItem[]>([])
+const lectures = ref<LectureItem[]>([])
 const isLoading = ref(false)
+const currentPage = ref(1)
+const pageSize = ref(12)
+const total = ref(0)
+const courses = ref<{ id: number; name: string }[]>([])
+const classes = ref<{ id: number; name: string }[]>([])
+const selectedLecture = ref<LectureItem | null>(null)
 
 const uploadForm = reactive({
   title: '',
-  course: '',
+  courseId: null as number | null,
+  courseName: '',
+  classId: null as number | null,
   tags: [],
   privacy: 'private',
-  file: null as File | null
+  file: null as File | null,
+  videoFiles: [] as File[]
 })
 
-onMounted(() => {
-  refreshList()
+const resubmitVideoFiles = ref<File[]>([])
+
+onMounted(async () => {
+  await refreshList()
+  await loadCourses()
+  await loadClasses()
 })
+
+const loadCourses = async () => {
+  try {
+    const res = await LectureAPI.getCourseLectures(0) as any
+    if (res && res.list) {
+      const courseMap = new Map<number, string>()
+      res.list.forEach((item: any) => {
+        if (item.courseId && item.courseName && !courseMap.has(item.courseId)) {
+          courseMap.set(item.courseId, item.courseName)
+        }
+      })
+      courses.value = Array.from(courseMap.entries()).map(([id, name]) => ({ id, name }))
+    }
+  } catch (e) {
+    console.error('加载课程列表失败', e)
+  }
+}
+
+const loadClasses = async () => {
+  try {
+    const res = await ClassAPI.getClasses() as any
+    if (res && res.data && res.data.list) {
+      classes.value = res.data.list.map((c: any) => ({
+        id: c.id,
+        name: c.name
+      }))
+    }
+  } catch (e) {
+    console.error('加载班级列表失败', e)
+  }
+}
 
 const refreshList = async () => {
   try {
     isLoading.value = true
-    const res = await LectureAPI.getLectures({ 
-      q: searchQuery.value,
+    const res = await LectureAPI.getLectures({
+      q: searchQuery.value || undefined,
       sort: sortBy.value,
+      page: currentPage.value,
+      limit: pageSize.value,
       ...filter
     })
-    lectures.value = (res as any[]) || []
+    const data = res as unknown as { list?: any[]; total?: number; data?: any[] }
+    if (data && data.list) {
+      lectures.value = data.list.map((item: any): LectureItem => ({
+        ...item,
+        id: item.id,
+        title: item.title || '未命名讲义',
+        cover: item.coverImage || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iODQiIHZpZXdCb3g9IjAgMCA2NCA4NCIgZmlsbD0iI2VlZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iODQiIGZpbGw9IiNmZmYiLz48dGV4dCB4PSIzMiIgeT0iNDYiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOTk5Ij7pmpDmmpE8L3RleHQ+PC9zdmc+',
+        format: item.type?.toUpperCase() || 'DOC',
+        version: item.version || 'v1.0',
+        views: item.viewCount || item.views || 0,
+        comments: item.comments || 0,
+        status: item.status || '已发布',
+        isNew: item.isNew || false,
+        tags: item.tags || [],
+        fileUrl: item.fileUrl || '',
+        originalFilename: item.originalFilename || '',
+        videos: item.videos || []
+      })).slice(0, pageSize.value)
+      total.value = data.total || data.list.length
+    } else if (Array.isArray(data)) {
+      lectures.value = (data as unknown as LectureItem[]).slice(0, pageSize.value)
+      total.value = data.length
+    } else {
+      lectures.value = []
+      total.value = 0
+    }
   } finally {
     isLoading.value = false
   }
 }
 
-const handleFileChange = (file: any) => {
+const handleFileChange = (file: { raw: File }) => {
   uploadForm.file = file.raw
+}
+
+const handleCourseChange = (courseId: number) => {
+  const course = courses.value.find(c => c.id === courseId)
+  if (course) {
+    uploadForm.courseName = course.name
+  }
+}
+
+const handleVideoChange = (file: { raw: File }, fileList: { raw: File }[]) => {
+  uploadForm.videoFiles = fileList.map(f => f.raw)
+}
+
+const handleResubmitVideoChange = (file: { raw: File }, fileList: { raw: File }[]) => {
+  resubmitVideoFiles.value = fileList.map(f => f.raw)
+}
+
+const removeVideoFile = (index: number) => {
+  uploadForm.videoFiles.splice(index, 1)
+}
+
+const removeResubmitVideoFile = (index: number) => {
+  resubmitVideoFiles.value.splice(index, 1)
 }
 
 const submitUpload = async () => {
   if (!uploadForm.file) {
-    ElMessage.warning('请选择要上传的文件')
+    ElMessage.warning('请选择要上传的文档')
     return
   }
-  
+
+  const file = uploadForm.file
+  const fileExt = file.name.split('.').pop()?.toLowerCase() || ''
+  const docExts = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx']
+  if (!docExts.includes(fileExt)) {
+    ElMessage.warning('请上传 PDF、PPT、Word 或 Excel 文档')
+    return
+  }
+
+  if (file.size > 50 * 1024 * 1024) {
+    ElMessage.warning('文档大小不能超过 50MB')
+    return
+  }
+
+  const videoExts = ['mp4', 'mov', 'avi', 'mkv', 'wmv']
+  for (const videoFile of uploadForm.videoFiles) {
+    const videoExt = videoFile.name.split('.').pop()?.toLowerCase() || ''
+    if (!videoExts.includes(videoExt)) {
+      ElMessage.warning('不支持的视频格式，请上传 MP4、MOV、AVI、MKV 或 WMV 视频')
+      return
+    }
+    if (videoFile.size > 500 * 1024 * 1024) {
+      ElMessage.warning(`视频 ${videoFile.name} 大小不能超过 500MB`)
+      return
+    }
+  }
+
   try {
     isUploading.value = true
+
+    const token = localStorage.getItem('auth_token') || ''
+    let fileUrl = ''
+    let originalFilename = ''
+
     const formData = new FormData()
-    formData.append('file', uploadForm.file)
-    formData.append('title', uploadForm.title)
-    formData.append('course', uploadForm.course)
-    formData.append('tags', JSON.stringify(uploadForm.tags))
-    formData.append('privacy', uploadForm.privacy)
+    formData.append('file', file)
+    console.log('[upload] Starting document upload...')
+
+    const uploadRes = await axios.post('/api/files/upload?type=lecture', formData, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+
+    console.log('[upload] Upload response:', uploadRes.data)
+    fileUrl = uploadRes.data.data?.fileUrl
+    originalFilename = uploadRes.data.data?.originalFilename
+
+    if (!fileUrl) {
+      throw new Error('上传失败：未能获取文件URL')
+    }
+
+    const videos: any[] = []
+    for (const videoFile of uploadForm.videoFiles) {
+      const videoFormData = new FormData()
+      videoFormData.append('file', videoFile)
+      console.log('[upload] Starting video upload:', videoFile.name)
+
+      const videoUploadRes = await axios.post('/api/files/upload?type=lecture', videoFormData, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+
+      const videoUrl = videoUploadRes.data.data?.fileUrl
+      const videoType = videoFile.name.split('.').pop()?.toLowerCase() || ''
+      const originalVideoFilename = videoUploadRes.data.data?.originalFilename
+      
+      if (videoUrl) {
+        videos.push({ videoUrl, videoType, originalFilename: originalVideoFilename || videoFile.name })
+      }
+    }
+
+    const lectureData: any = {
+      courseId: uploadForm.courseId,
+      courseName: uploadForm.courseName,
+      classId: uploadForm.classId,
+      title: uploadForm.title || file.name.replace(/\.[^/.]+$/, ''),
+      content: '',
+      fileUrl: fileUrl,
+      type: fileExt,
+      originalFilename: originalFilename || file.name,
+      videos: videos
+    }
+
+    console.log('[upload] Creating lecture with:', lectureData)
+
+    await LectureAPI.createLecture(lectureData)
     
-    await LectureAPI.uploadLecture(formData)
-    ElMessage.success('讲义上传并解析成功')
+    // 如果选择了班级，添加到班级资料中
+    if (uploadForm.classId) {
+      try {
+        await ClassAPI.addClassLectures(uploadForm.classId, [{
+          id: Date.now().toString(),
+          title: lectureData.title,
+          fileUrl: fileUrl,
+          type: fileExt
+        }])
+      } catch (e) {
+        console.error('添加到班级资料失败', e)
+      }
+    }
+    
+    ElMessage.success('讲义上传成功')
     uploadDialogVisible.value = false
+    resetUploadForm()
     refreshList()
+  } catch (error: any) {
+    console.error('[upload] Error:', error)
+    ElMessage.error(error.response?.data?.error || error.message || '上传失败，请重试')
   } finally {
     isUploading.value = false
   }
 }
 
-const handleDelete = (row: any) => {
+const openAddVideoDialog = (row: LectureItem) => {
+  selectedLecture.value = row
+  resubmitVideoFiles.value = []
+  addVideoDialogVisible.value = true
+}
+
+const submitAddVideo = async () => {
+  if (resubmitVideoFiles.value.length === 0) {
+    ElMessage.warning('请选择要上传的视频')
+    return
+  }
+
+  const videoExts = ['mp4', 'mov', 'avi', 'mkv', 'wmv']
+  for (const videoFile of resubmitVideoFiles.value) {
+    const videoExt = videoFile.name.split('.').pop()?.toLowerCase() || ''
+    if (!videoExts.includes(videoExt)) {
+      ElMessage.warning('不支持的视频格式，请上传 MP4、MOV、AVI、MKV 或 WMV 视频')
+      return
+    }
+    if (videoFile.size > 500 * 1024 * 1024) {
+      ElMessage.warning(`视频 ${videoFile.name} 大小不能超过 500MB`)
+      return
+    }
+  }
+
+  try {
+    isAddingVideo.value = true
+
+    const token = localStorage.getItem('auth_token') || ''
+
+    for (const videoFile of resubmitVideoFiles.value) {
+      const formData = new FormData()
+      formData.append('file', videoFile)
+
+      console.log('[addVideo] Starting video upload:', videoFile.name)
+      const uploadRes = await axios.post('/api/files/upload?type=lecture', formData, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+
+      const videoUrl = uploadRes.data.data?.fileUrl
+      const originalVideoFilename = uploadRes.data.data?.originalFilename
+      const videoType = videoFile.name.split('.').pop()?.toLowerCase() || ''
+
+      if (!videoUrl) {
+        throw new Error('上传失败：未能获取文件URL')
+      }
+
+      await axios.post(`/api/lectures/${selectedLecture.value!.id}/videos`, {
+        videoUrl: videoUrl,
+        videoType: videoType,
+        originalVideoFilename: originalVideoFilename
+      }, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+    }
+
+    ElMessage.success('视频添加成功')
+    addVideoDialogVisible.value = false
+    refreshList()
+  } catch (error: any) {
+    console.error('[addVideo] Error:', error)
+    ElMessage.error(error.response?.data?.error || error.message || '添加视频失败，请重试')
+  } finally {
+    isAddingVideo.value = false
+  }
+}
+
+const videoInstances: Map<number, HTMLVideoElement> = new Map()
+
+const isVideoLecture = (item: LectureItem): boolean => {
+  const videoExts = ['mp4', 'mov', 'avi', 'mkv', 'wmv']
+  if (videoExts.includes(item.type?.toLowerCase() || '')) return true
+  if (item.videos && Array.isArray(item.videos) && item.videos.length > 0) return true
+  return false
+}
+
+const getFirstVideoUrl = (item: LectureItem): string => {
+  if (item.videos && Array.isArray(item.videos) && item.videos.length > 0) {
+    return item.videos[0].videoUrl || ''
+  }
+  return ''
+}
+
+const playVideo = (item: LectureItem, event: MouseEvent) => {
+  const container = event.currentTarget as HTMLElement
+  const video = container.querySelector('video') as HTMLVideoElement
+  const videoUrl = getFirstVideoUrl(item)
+  if (video && videoUrl) {
+    videoInstances.set(item.id, video)
+    video.play().catch(() => {})
+  }
+}
+
+const pauseVideo = (item: LectureItem, event: MouseEvent) => {
+  const video = videoInstances.get(item.id)
+  if (video) {
+    video.pause()
+    video.currentTime = 0
+    videoInstances.delete(item.id)
+  }
+}
+
+const handleDelete = (row: LectureItem) => {
   ElMessageBox.confirm('确定要永久删除这份讲义吗？', '提示', {
     type: 'warning'
   }).then(async () => {
@@ -344,12 +817,48 @@ const handleDelete = (row: any) => {
   })
 }
 
+const handleDownload = (row: LectureItem) => {
+  console.log('[handleDownload] row:', row)
+  console.log('[handleDownload] fileUrl:', row.fileUrl)
+  console.log('[handleDownload] originalFilename:', row.originalFilename)
+
+  if (!row.fileUrl) {
+    ElMessage.warning('该讲义没有文件')
+    return
+  }
+
+  const url = row.fileUrl
+  const filename = row.originalFilename || row.title + '.' + (row.format?.toLowerCase() || 'file')
+
+  console.log('[handleDownload] Downloading:', url, 'filename:', filename)
+
+  // 添加文件名参数，后端会使用它作为下载文件名
+  const separator = url.includes('?') ? '&' : '?'
+  const downloadUrl = url + separator + 'name=' + encodeURIComponent(filename)
+
+  console.log('[handleDownload] downloadUrl:', downloadUrl)
+
+  const link = document.createElement('a')
+  link.href = downloadUrl
+  link.download = filename
+  link.target = '_blank'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+
+  ElMessage.success('下载已开始')
+}
+
 const resetUploadForm = () => {
   uploadForm.title = ''
-  uploadForm.course = ''
+  uploadForm.courseId = null
+  uploadForm.courseName = ''
+  uploadForm.classId = null
   uploadForm.tags = []
   uploadForm.privacy = 'private'
   uploadForm.file = null
+  uploadForm.videoFiles = []
+  resubmitVideoFiles.value = []
 }
 
 const filter = reactive({
@@ -359,10 +868,30 @@ const filter = reactive({
 })
 
 const getStatusType = (status: string) => {
-  return status === '已发布' ? 'success' : 'info'
+  return status === 'published' ? 'success' : 'info'
 }
 
-const handleSelectionChange = (val: any[]) => {
+const getApprovalStatusType = (status: string) => {
+  const map: Record<string, string> = {
+    approved: 'success',
+    pending: 'warning',
+    rejected: 'danger',
+    published: 'success'
+  }
+  return map[status] || 'info'
+}
+
+const getApprovalStatusText = (status: string) => {
+  const map: Record<string, string> = {
+    approved: '已通过',
+    pending: '待审核',
+    rejected: '已拒绝',
+    published: '已发布'
+  }
+  return map[status] || status
+}
+
+const handleSelectionChange = (val: LectureItem[]) => {
   selection.value = val
 }
 
@@ -370,11 +899,15 @@ const clearSelection = () => {
   selection.value = []
 }
 
-const handlePreview = (row: any) => router.push(`/teacher/annotate/${row.id}`)
-const handleShare = (row: any) => router.push(`/teacher/share/${row.id}`)
-const handleOnlineEdit = (row: any) => router.push(`/teacher/editor/${row.id}`)
-const handleEdit = (row: any) => { /* 属性编辑逻辑 */ }
-const showVersionHistory = (row: any) => { /* 版本历史逻辑 */ }
+const handlePreview = (row: LectureItem) => router.push(`/teacher/annotate/${row.id}`)
+const handleShare = (row: LectureItem) => router.push(`/teacher/share/${row.id}`)
+const handleOnlineEdit = (row: LectureItem) => router.push(`/teacher/editor/${row.id}`)
+const handleEdit = (row: LectureItem) => { console.log(row) }
+const showVersionHistory = (row: LectureItem) => { console.log(row) }
+
+const goToHomework = () => {
+  router.push('/teacher/homework')
+}
 </script>
 
 <style scoped>
@@ -428,13 +961,59 @@ const showVersionHistory = (row: any) => { /* 版本历史逻辑 */ }
 /* Card styles inherited and slightly tweaked for width */
 .card-grid .lecture-card { border: none; transition: all 0.3s; }
 .card-media { position: relative; height: 220px; overflow: hidden; }
-.card-overlay { 
+.card-overlay {
   position: absolute; top: 0; left: 0; width: 100%; height: 100%;
   background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center;
   gap: 12px; opacity: 0; transition: opacity 0.3s;
 }
 .card-media:hover .card-overlay { opacity: 1; }
-.format-badge { position: absolute; top: 10px; right: 10px; background: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+.format-badge {
+  position: absolute; top: 10px; right: 10px;
+  background: #fff; padding: 2px 6px; border-radius: 4px;
+  font-size: 10px; font-weight: bold;
+  display: flex; align-items: center; gap: 2px;
+  z-index: 10;
+}
+.video-preview-container {
+  position: relative; width: 100%; height: 100%;
+}
+.video-thumbnail {
+  width: 100%; height: 100%; object-fit: cover;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.video-overlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.3s;
+  pointer-events: auto;
+}
+.video-preview-container:hover .video-overlay { opacity: 1; }
+.video-preview-container:hover .video-thumbnail {
+  transform: scale(1.05);
+  transition: transform 0.3s;
+}
+.play-icon { color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer; }
+.video-preview-container .has-video-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: #67C23A; color: #fff; padding: 4px 10px; border-radius: 4px;
+  font-size: 12px; font-weight: bold;
+  display: flex; align-items: center; gap: 4px;
+  z-index: 10;
+}
+
+.video-list { margin-top: 10px; }
+.video-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; background: #f5f7fa; border-radius: 4px;
+  margin-bottom: 6px;
+}
+.video-name {
+  flex: 1; font-size: 13px; color: #606266;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.video-remove { cursor: pointer; color: #909399; }
+.video-remove:hover { color: #F56C6C; }
 
 .card-body { padding: 16px; }
 .card-title { margin: 0 0 8px 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -445,4 +1024,37 @@ const showVersionHistory = (row: any) => { /* 版本历史逻辑 */ }
 .mr-4 { margin-right: 4px; }
 .mt-10 { margin-top: 10px; }
 .mt-20 { margin-top: 20px; }
+.mt-30 { margin-top: 30px; }
+
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px 0;
+}
+
+.youth-pagination :deep(.el-pager li) {
+  border-radius: 10px;
+  font-weight: 700;
+  height: 40px;
+  min-width: 40px;
+  line-height: 40px;
+  margin: 0 4px;
+  background-color: #f4f4f5 !important;
+  transition: all 0.3s;
+}
+
+.youth-pagination :deep(.el-pager li.is-active) {
+  background: #409EFF !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+.youth-pagination :deep(.btn-prev),
+.youth-pagination :deep(.btn-next) {
+  border-radius: 10px;
+  height: 40px;
+  width: 40px;
+  background-color: #f4f4f5 !important;
+}
 </style>

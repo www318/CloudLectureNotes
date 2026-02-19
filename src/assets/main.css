@@ -42,3 +42,48 @@ body {
 /* Common Transitions */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* 🍃 自然化全局增强 */
+* {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 移除不需要过渡的元素，防止抖动 */
+img, svg, .el-table *, .el-loading-mask * {
+  transition: none !important;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* 全局滚动条美化 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.el-button {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.el-button:active {
+  transform: scale(0.95);
+}
+
+.el-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}

@@ -1,4 +1,5 @@
 import request from '@/utils/request'
+import type { ApiResponse } from './lecture'
 
 export interface StatsOverview {
   activeUsers: number
@@ -57,33 +58,33 @@ export interface UserStat {
 }
 
 export function getStatsOverview() {
-  return request.get<StatsOverview>('/stats/overview')
+  return request.get<ApiResponse<StatsOverview>>('/stats/overview')
 }
 
 export function getHomeworkStats(courseId: number) {
-  return request.get<HomeworkStat[]>(`/stats/homework/${courseId}`)
+  return request.get<ApiResponse<HomeworkStat[]>>(`/stats/homework/${courseId}`)
 }
 
 export function getPopularCourses() {
-  return request.get<PopularCourse[]>('/stats/courses/popular')
+  return request.get<ApiResponse<PopularCourse[]>>('/stats/courses/popular')
 }
 
 export function getStudentLearningStats() {
-  return request.get<StudentLearningStat[]>('/stats/students/learning')
+  return request.get<ApiResponse<StudentLearningStat[]>>('/stats/students/learning')
 }
 
 export function getPlatformStats() {
-  return request.get<PlatformStats>('/stats/platform')
+  return request.get<ApiResponse<PlatformStats>>('/stats/platform')
 }
 
 export function getSubjectStats() {
-  return request.get<SubjectStat[]>('/stats/subjects')
+  return request.get<ApiResponse<SubjectStat[]>>('/stats/subjects')
 }
 
 export function getUserStats() {
-  return request.get<UserStat[]>('/stats/users')
+  return request.get<ApiResponse<UserStat[]>>('/stats/users')
 }
 
 export function getOverallChartData() {
-  return request.get<{ dates: string[]; visits: number[]; downloads: number[]; uploads: number[] }>('/stats/charts/overall')
+  return request.get<ApiResponse<{ dates: string[]; visits: number[]; downloads: number[]; uploads: number[] }>>('/stats/charts/overall')
 }
