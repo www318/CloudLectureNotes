@@ -3,22 +3,44 @@
  */
 
 // 课程管理
-export * from './course'
+export {
+  getCourseById,
+  getPublishedCourses,
+  createCourse,
+  updateCourse,
+  deleteCourse,
+  enrollCourse,
+  dropCourse,
+  getCourseStudents,
+  getCourseStats
+} from './course'
 
 // 作业管理
-export * from './homework'
+export {
+  getCourseHomework,
+  submitHomework,
+  getHomeworkSubmissions
+} from './homework'
 
 // 成绩管理
-export * from './grade'
+export {
+  getMyGrades,
+  getMyGradeStats,
+  getCourseGrades,
+  gradeSubmission
+} from './grade'
 
 // 文件管理
 export * from './file'
 
 // 公告管理
-export * from './announcement'
+export {
+  createAnnouncement,
+  getCourseAnnouncements
+} from './announcement'
 
 // 用户相关
-export * from './user'
+export type { CourseStats, GradeStats } from './user'
 
 // 讲义/课程相关
 export * from './lecture'

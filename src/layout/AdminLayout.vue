@@ -14,7 +14,9 @@
           router
         >
           <el-menu-item index="/admin/dashboard">仪表盘</el-menu-item>
+          <el-menu-item index="/admin/lectures">讲义管理</el-menu-item>
           <el-menu-item index="/admin/users">用户管理</el-menu-item>
+          <el-menu-item index="/admin/faq">FAQ管理</el-menu-item>
           <el-menu-item index="/admin/categories">分类管理</el-menu-item>
           <el-menu-item index="/admin/config">系统配置</el-menu-item>
           <el-menu-item index="/admin/stats">数据统计</el-menu-item>
@@ -29,14 +31,14 @@
         <el-divider direction="vertical" />
         <el-dropdown trigger="click">
           <div class="admin-profile">
-            <el-avatar :size="36" :src="userInfo.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=Admin'" />
+            <el-avatar :size="36" :src="userInfo.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${userInfo.name || 'Admin'}`" />
             <span class="admin-name">{{ userInfo.name }}</span>
             <el-icon><ArrowDown /></el-icon>
           </div>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item>个人中心</el-dropdown-item>
-              <el-dropdown-item>修改密码</el-dropdown-item>
+              <el-dropdown-item @click="$router.push('/admin/profile')">个人中心</el-dropdown-item>
+              <el-dropdown-item @click="showPasswordDialog = true">修改密码</el-dropdown-item>
               <el-dropdown-item>系统日志</el-dropdown-item>
               <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
@@ -64,8 +66,29 @@
               </template>
               <el-menu-item index="/admin/users">账号管理</el-menu-item>
               <el-menu-item index="/admin/users/import">批量导入</el-menu-item>
-              <el-menu-item index="/admin/users/permissions">权限分配</el-menu-item>
+              <el-menu-item index="/admin/users/role-manager">管理员分配</el-menu-item>
+              <el-menu-item index="/admin/users/permissions">权限规则</el-menu-item>
             </el-sub-menu>
+
+            <el-menu-item index="/admin/courses">
+              <el-icon><Files /></el-icon>
+              <span>课程管理</span>
+            </el-menu-item>
+
+            <el-menu-item index="/admin/lectures">
+              <el-icon><Document /></el-icon>
+              <span>讲义管理</span>
+            </el-menu-item>
+
+            <el-menu-item index="/admin/lectures/pending">
+              <el-icon><Bell /></el-icon>
+              <span>审核待处理</span>
+            </el-menu-item>
+
+            <el-menu-item index="/admin/forum/moderation">
+              <el-icon><ChatDotSquare /></el-icon>
+              <span>帖子审核</span>
+            </el-menu-item>
 
             <el-sub-menu index="cat-mgmt">
               <template #title>
@@ -82,10 +105,10 @@
                 <el-icon><Setting /></el-icon>
                 <span>系统配置</span>
               </template>
-              <el-menu-item index="/admin/config/rules">权限规则</el-menu-item>
-              <el-menu-item index="/admin/config/storage">存储配置</el-menu-item>
-              <el-menu-item index="/admin/config/files">文件配置</el-menu-item>
-              <el-menu-item index="/admin/config/params">参数配置</el-menu-item>
+              <el-menu-item index="/admin/config?tab=permissions">权限规则</el-menu-item>
+              <el-menu-item index="/admin/config?tab=storage">存储配置</el-menu-item>
+              <el-menu-item index="/admin/config?tab=files">文件配置</el-menu-item>
+              <el-menu-item index="/admin/config?tab=params">参数配置</el-menu-item>
             </el-sub-menu>
 
             <el-sub-menu index="data-stats">
@@ -93,10 +116,10 @@
                 <el-icon><PieChart /></el-icon>
                 <span>数据统计</span>
               </template>
-              <el-menu-item index="/admin/stats/overview">平台概览</el-menu-item>
-              <el-menu-item index="/admin/stats/subjects">学科维度</el-menu-item>
-              <el-menu-item index="/admin/stats/师生">师生维度</el-menu-item>
-              <el-menu-item index="/admin/stats/export">报表导出</el-menu-item>
+              <el-menu-item index="/admin/stats?tab=overall">平台概览</el-menu-item>
+              <el-menu-item index="/admin/stats?tab=subject">学科维度</el-menu-item>
+              <el-menu-item index="/admin/stats?tab=user">师生维度</el-menu-item>
+              <el-menu-item index="/admin/stats?tab=export">报表导出</el-menu-item>
             </el-sub-menu>
 
             <el-sub-menu index="ops-tools">
@@ -104,7 +127,7 @@
                 <el-icon><Tools /></el-icon>
                 <span>运维工具</span>
               </template>
-              <el-menu-item index="/admin/maintenance/cache">缓存清理</el-menu-item>
+              <el-menu-item index="/admin/maintenance">工具概览</el-menu-item>
               <el-menu-item index="/admin/maintenance/logs">日志查看</el-menu-item>
               <el-menu-item index="/admin/maintenance/monitor">异常监控</el-menu-item>
             </el-sub-menu>
@@ -115,7 +138,7 @@
           <div class="version">V 2.1.0 Stable</div>
           <el-button link type="primary" size="small">在线客服</el-button>
         </div>
-        
+
         <div class="collapse-btn" @click="isCollapse = !isCollapse">
           <el-icon><Expand v-if="isCollapse" /><Fold v-else /></el-icon>
         </div>
@@ -125,7 +148,7 @@
       <el-main class="admin-main">
         <div class="main-wrapper">
           <router-view v-slot="{ Component }">
-            <transition name="fade" mode="out-in">
+            <transition name="page-natural" mode="out-in">
               <component :is="Component" />
             </transition>
           </router-view>
@@ -140,29 +163,77 @@
         </el-footer>
       </el-main>
     </el-container>
+
+    <!-- 修改密码对话框 -->
+    <el-dialog v-model="showPasswordDialog" title="修改密码" width="400px" center>
+      <el-form :model="passwordForm" label-position="top">
+        <el-form-item label="当前密码">
+          <el-input v-model="passwordForm.currentPassword" type="password" show-password />
+        </el-form-item>
+        <el-form-item label="新密码">
+          <el-input v-model="passwordForm.newPassword" type="password" show-password />
+        </el-form-item>
+        <el-form-item label="确认密码">
+          <el-input v-model="passwordForm.confirmPassword" type="password" show-password />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showPasswordDialog = false">取消</el-button>
+        <el-button type="primary" @click="changePassword">确认修改</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 重新登录提示对话框 -->
+    <el-dialog v-model="showReLoginDialog" title="密码修改成功" width="400px" center :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+      <div style="text-align: center; padding: 20px 0;">
+        <el-icon :size="60" color="#67C23A" style="margin-bottom: 16px;"><SuccessFilled /></el-icon>
+        <p style="font-size: 16px; color: #303133; margin-bottom: 8px;">密码修改成功！</p>
+        <p style="font-size: 14px; color: #909399;">为了您的账户安全，请重新登录</p>
+      </div>
+      <template #footer>
+        <el-button type="primary" size="large" @click="handleReLogin" style="width: 100%">
+          重新登录
+        </el-button>
+      </template>
+    </el-dialog>
   </el-container>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import {
-  Cloudy, User, Files, Setting, PieChart, Tools, 
-  CircleCheckFilled, ArrowDown, Expand, Fold
+  Cloudy, User, Files, Setting, PieChart, Tools,
+  CircleCheckFilled, ArrowDown, Expand, Fold,
+  SuccessFilled, Document, Bell, ChatDotSquare
 } from '@element-plus/icons-vue'
 import * as UserAPI from '@/api/user'
+import { logout } from '@/api/auth'
+import { clearToken } from '@/utils/request'
+import wsService from '@/utils/websocket'
+import Cookies from 'js-cookie'
 
 const route = useRoute()
 const router = useRouter()
 const isCollapse = ref(false)
 
 const userInfo = ref({
-  name: '管理员',
+  name: '',
   avatar: ''
 })
 
 onMounted(() => {
+  const cachedUser = JSON.parse(localStorage.getItem('auth_user') || '{}')
+  if (cachedUser) {
+    userInfo.value.name = cachedUser.name || '管理员'
+    userInfo.value.avatar = cachedUser.avatar || ''
+  }
   fetchUserInfo()
+
+  if (!wsService.isConnected()) {
+    wsService.autoConnectIfNeeded()
+  }
 })
 
 async function fetchUserInfo() {
@@ -183,10 +254,71 @@ const activeTopMenu = computed(() => {
   return '/admin/dashboard'
 })
 
-const handleLogout = () => {
-  localStorage.removeItem('token')
-  localStorage.removeItem('role')
-  localStorage.removeItem('user')
+const handleLogout = async () => {
+  try {
+    await logout()
+  } catch (e) {
+    console.warn('Logout API call failed:', e)
+  }
+  wsService.disconnect()
+  clearToken()
+  Cookies.remove('auth_token')
+  Cookies.remove('auth_role')
+  Cookies.remove('auth_user')
+  router.push('/')
+}
+
+// 修改密码相关
+const showPasswordDialog = ref(false)
+const showReLoginDialog = ref(false)
+
+const passwordForm = reactive({
+  currentPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
+
+const changePassword = async () => {
+  if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+    ElMessage.warning('请填写完整信息')
+    return
+  }
+  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+    ElMessage.error('两次输入的密码不一致')
+    return
+  }
+  if (passwordForm.newPassword.length < 6) {
+    ElMessage.error('新密码长度不能少于6位')
+    return
+  }
+
+  try {
+    await UserAPI.changePassword({
+      currentPassword: passwordForm.currentPassword,
+      newPassword: passwordForm.newPassword
+    })
+    showPasswordDialog.value = false
+    Object.assign(passwordForm, { currentPassword: '', newPassword: '', confirmPassword: '' })
+    // 显示重新登录对话框
+    showReLoginDialog.value = true
+  } catch (error: any) {
+    console.error('修改密码失败:', error)
+    ElMessage.error(error.response?.data?.message || '密码修改失败')
+  }
+}
+
+const handleReLogin = () => {
+  // 清除登录状态
+  localStorage.removeItem('auth_token')
+  localStorage.removeItem('auth_user')
+  localStorage.removeItem('auth_role')
+  // 同时清除 cookie
+  document.cookie = 'auth_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'
+  document.cookie = 'auth_role=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'
+  document.cookie = 'auth_user=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'
+  // 关闭对话框
+  showReLoginDialog.value = false
+  // 跳转到登录页面
   router.push('/')
 }
 </script>
@@ -344,13 +476,22 @@ const handleLogout = () => {
 }
 
 /* Transitions */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+.page-natural-enter-active,
+.page-natural-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.fade-enter-from,
-.fade-leave-to {
+.page-natural-enter-from {
   opacity: 0;
+  transform: translateY(10px);
+}
+
+.page-natural-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.admin-main {
+  scroll-behavior: smooth;
 }
 </style>

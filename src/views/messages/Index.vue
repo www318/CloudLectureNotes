@@ -1,6 +1,5 @@
 <template>
   <div class="messages-container">
-    <!-- Header -->
     <div class="page-header">
       <div class="header-info">
         <h2 class="title">消息中心</h2>
@@ -14,29 +13,29 @@
       </div>
     </div>
 
-    <!-- Main Content: Two Column Layout -->
     <div class="messages-layout">
-      <!-- Left: Message List -->
       <div class="message-sidebar">
         <div class="sidebar-search">
-          <el-input 
-            v-model="searchQuery" 
-            placeholder="搜索消息标题或内容" 
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索消息标题或内容"
             :prefix-icon="Search"
-            clearable 
+            clearable
           />
         </div>
         <el-tabs v-model="activeTab" class="sidebar-tabs">
           <el-tab-pane label="全部" name="all" />
           <el-tab-pane label="系统" name="system" />
-          <el-tab-pane label="提问" name="question" />
-          <el-tab-pane label="反馈" name="feedback" />
+          <el-tab-pane label="作业" name="homework" />
+          <el-tab-pane label="成绩" name="grade" />
+          <el-tab-pane label="好友" name="friend" />
+          <el-tab-pane label="私信" name="message" />
         </el-tabs>
-        
+
         <el-scrollbar class="list-scrollbar">
-          <div 
-            v-for="msg in filteredMessages" 
-            :key="msg.id" 
+          <div
+            v-for="msg in filteredMessages"
+            :key="msg.id"
             class="msg-item"
             :class="{ active: selectedMsg?.id === msg.id, unread: !msg.isRead }"
             @click="selectMessage(msg)"
@@ -44,13 +43,15 @@
             <div class="msg-indicator" v-if="!msg.isRead"></div>
             <div class="msg-avatar" :class="msg.type">
               <el-icon v-if="msg.type === 'system'"><Bell /></el-icon>
-              <el-icon v-else-if="msg.type === 'question'"><ChatDotRound /></el-icon>
-              <el-icon v-else><Share /></el-icon>
+              <el-icon v-else-if="msg.type === 'homework'"><Document /></el-icon>
+              <el-icon v-else-if="msg.type === 'grade'"><Trophy /></el-icon>
+              <el-icon v-else-if="msg.type === 'friend'"><UserFilled /></el-icon>
+              <el-icon v-else><ChatDotRound /></el-icon>
             </div>
             <div class="msg-info">
               <div class="msg-top">
                 <span class="msg-title">{{ msg.title }}</span>
-                <span class="msg-time">{{ formatShortTime(msg.time) }}</span>
+                <span class="msg-time">{{ formatShortTime(msg.createdAt) }}</span>
               </div>
               <div class="msg-brief">{{ msg.summary }}</div>
             </div>
@@ -59,19 +60,20 @@
         </el-scrollbar>
       </div>
 
-      <!-- Right: Message Content -->
       <div class="message-content">
         <template v-if="selectedMsg">
           <div class="content-header">
             <div class="sender-info">
               <div class="sender-avatar" :class="selectedMsg.type">
                 <el-icon v-if="selectedMsg.type === 'system'"><Bell /></el-icon>
-                <el-icon v-else-if="selectedMsg.type === 'question'"><UserFilled /></el-icon>
-                <el-icon v-else><Monitor /></el-icon>
+                <el-icon v-else-if="selectedMsg.type === 'homework'"><Document /></el-icon>
+                <el-icon v-else-if="selectedMsg.type === 'grade'"><Trophy /></el-icon>
+                <el-icon v-else-if="selectedMsg.type === 'friend'"><UserFilled /></el-icon>
+                <el-icon v-else><ChatDotRound /></el-icon>
               </div>
               <div class="sender-detail">
                 <div class="sender-name">{{ getSenderName(selectedMsg) }}</div>
-                <div class="msg-full-time">发送于 {{ selectedMsg.time }}</div>
+                <div class="msg-full-time">发送于 {{ formatFullTime(selectedMsg.createdAt) }}</div>
               </div>
             </div>
             <div class="content-actions">
@@ -82,8 +84,7 @@
                 <el-button :icon="More" circle size="small" />
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item :icon="Delete">删除消息</el-dropdown-item>
-                    <el-dropdown-item :icon="Warning">举报</el-dropdown-item>
+                    <el-dropdown-item :icon="Delete" @click="handleDeleteMsg(selectedMsg)">删除消息</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -93,30 +94,30 @@
           <div class="content-body">
             <h1 class="body-title">{{ selectedMsg.title }}</h1>
             <div class="body-text">{{ selectedMsg.content }}</div>
-            
-            <!-- Attachment/Reference Box -->
-            <div v-if="selectedMsg.link" class="reference-card">
-              <div class="ref-icon"><Document /></div>
-              <div class="ref-info">
-                <div class="ref-name">相关讲义：SpringBoot核心教程 V2.1</div>
-                <div class="ref-tip">点击“前往处理”可直接在讲义对应位置查看详情</div>
+
+            <div v-if="selectedMsg.data && Object.keys(selectedMsg.data).length > 0" class="extra-info">
+              <div class="extra-title">详细信息</div>
+              <div class="extra-content">
+                <div v-for="(value, key) in selectedMsg.data" :key="key" class="extra-item">
+                  <span class="extra-label">{{ formatKey(key) }}：</span>
+                  <span class="extra-value">{{ value }}</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="content-footer" v-if="selectedMsg.type === 'question'">
-            <el-input
-              v-model="replyText"
-              placeholder="快捷回复学生提问..."
-              type="textarea"
-              :rows="3"
-            />
-            <div class="footer-actions">
-              <el-button type="primary" @click="sendReply">发送回复</el-button>
-            </div>
+          <div class="accept-section" v-if="!selectedMsg.isAccepted">
+            <el-button type="primary" @click="handleAccept">
+              <el-icon><Check /></el-icon>
+              接受消息
+            </el-button>
+          </div>
+
+          <div class="accepted-section" v-if="selectedMsg.isAccepted">
+            <el-tag type="success" effect="dark">已接受</el-tag>
           </div>
         </template>
-        
+
         <div v-else class="empty-detail">
           <el-icon :size="64" color="#E4E7ED"><Message /></el-icon>
           <p>请在左侧列表中选择一条消息查看详情</p>
@@ -127,75 +128,133 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { 
-  Bell, 
-  ChatDotRound, 
-  Share, 
-  Search, 
-  Setting, 
-  UserFilled, 
-  Monitor, 
-  More, 
-  Delete, 
-  Warning, 
-  Document, 
-  Message 
+import {
+  Bell,
+  Document,
+  Trophy,
+  UserFilled,
+  ChatDotRound,
+  Search,
+  Setting,
+  More,
+  Delete,
+  Message,
+  Check
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as MessageAPI from '@/api/messages'
+import type { Message as MessageType } from '@/api/messages'
+import { useMessageStore } from '@/stores/message'
 
 const router = useRouter()
+const messageStore = useMessageStore()
 const activeTab = ref('all')
 const searchQuery = ref('')
-const selectedMsg = ref<any>(null)
-const replyText = ref('')
-const messages = ref<any[]>([])
-const isLoading = ref(false)
+const selectedMsg = ref<MessageType | null>(null)
 
-const unreadCount = computed(() => messages.value.filter(m => !m.isRead).length)
+const messages = computed(() => messageStore.messages)
+const unreadCount = computed(() => messageStore.unreadCount)
 
 onMounted(() => {
   fetchMessages()
+  window.addEventListener('ws-notification', handleNotification as EventListener)
 })
 
-watch([activeTab, searchQuery], () => {
-  fetchMessages()
+onUnmounted(() => {
+  window.removeEventListener('ws-notification', handleNotification as EventListener)
 })
+
+const handleNotification = (event: Event) => {
+  const customEvent = event as CustomEvent
+  console.log('[Messages] Received notification:', customEvent.detail)
+  fetchMessages()
+}
 
 async function fetchMessages() {
   try {
-    isLoading.value = true
-    const res = await MessageAPI.getMessages({
-      type: activeTab.value === 'all' ? undefined : activeTab.value,
-      q: searchQuery.value
-    })
-    messages.value = (res as any[]) || []
-    
-    // 默认选中第一条
-    if (messages.value.length > 0 && !selectedMsg.value) {
-      selectedMsg.value = messages.value[0]
+    const typeMap: Record<string, string | undefined> = {
+      all: undefined,
+      system: 'system',
+      homework: 'homework',
+      grade: 'grade',
+      friend: 'friend',
+      message: 'message'
     }
-  } finally {
-    isLoading.value = false
+    const params = {
+      type: typeMap[activeTab.value],
+      q: searchQuery.value || undefined
+    }
+    console.log('[Messages] fetchMessages calling API with params:', params)
+    
+    await messageStore.fetchMessages(params)
+
+    console.log('[Messages] fetchMessages complete:', messageStore.messages.length, 'messages')
+    console.log('[Messages] messages:', messageStore.messages)
+
+    if (messageStore.messages.length > 0 && !selectedMsg.value) {
+      selectedMsg.value = messageStore.messages[0] || null
+    }
+  } catch (error) {
+    console.error('Fetch messages failed', error)
   }
 }
 
 const filteredMessages = computed(() => {
-  // 已经在后端通过 API 过滤，前端仅做兜底显示
-  return messages.value
+  let result = messages.value
+  
+  if (activeTab.value !== 'all') {
+    result = result.filter(m => m.type === activeTab.value)
+  }
+  
+  if (searchQuery.value) {
+    const q = searchQuery.value.toLowerCase()
+    result = result.filter(m => 
+      (m.title || '').toLowerCase().includes(q) || 
+      (m.content || '').toLowerCase().includes(q)
+    )
+  }
+  
+  return result
 })
 
-const selectMessage = async (msg: any) => {
+watch(filteredMessages, (newFiltered) => {
+  console.log('[Messages] filteredMessages changed, count:', newFiltered.length)
+  if (newFiltered.length > 0) {
+    const currentSelected = selectedMsg.value
+    const stillExists = newFiltered.find(m => m.id === currentSelected?.id)
+    
+    if (!stillExists) {
+      console.log('[Messages] Current selected message not in filtered list, selecting first')
+      selectedMsg.value = newFiltered[0] || null
+    }
+  } else {
+    console.log('[Messages] No messages in filtered list, clearing selection')
+    selectedMsg.value = null
+  }
+})
+
+const selectMessage = async (msg: MessageType) => {
   selectedMsg.value = msg
   if (!msg.isRead) {
-    await MessageAPI.markAsRead(msg.id)
-    msg.isRead = true
+    await messageStore.markMessageAsRead(msg.id)
   }
 }
 
-const handleDeleteMsg = (msg: any) => {
+const handleAccept = async () => {
+  if (!selectedMsg.value) return
+  
+  try {
+    await messageStore.acceptMessage(selectedMsg.value.id)
+    ElMessage.success('消息已接受')
+  } catch (error) {
+    ElMessage.error('接受消息失败')
+    console.error('Failed to accept message:', error)
+  }
+}
+
+const handleDeleteMsg = (msg: MessageType) => {
   ElMessageBox.confirm('确定要删除这条消息吗？', '提示', {
     type: 'warning'
   }).then(async () => {
@@ -206,96 +265,139 @@ const handleDeleteMsg = (msg: any) => {
   })
 }
 
-const getSenderName = (msg: any) => {
-  if (msg.type === 'system') return '系统管理员'
-  if (msg.type === 'question') return `学生：${msg.senderName || '匿名学生'}`
-  return '讲义分析助手'
+const getSenderName = (msg: MessageType) => {
+  const typeMap: Record<string, string> = {
+    system: '系统管理员',
+    homework: '课程作业',
+    grade: '教学办公室',
+    friend: '好友请求',
+    message: '私信'
+  }
+  return typeMap[msg.type] || '云讲义平台'
 }
 
-const formatShortTime = (time: string) => {
+const formatShortTime = (time?: string) => {
   if (!time) return ''
-  const firstPart = time.split(' ')[0]
-  if (firstPart) {
-    return firstPart.substring(5)
+  const date = new Date(time)
+  const now = new Date()
+  const diff = now.getTime() - date.getTime()
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
+  
+  if (days === 0) {
+    return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  } else if (days === 1) {
+    return '昨天'
+  } else if (days < 7) {
+    return `${days}天前`
+  } else {
+    return `${date.getMonth() + 1}-${date.getDate()}`
   }
-  return ''
+}
+
+const formatFullTime = (time?: string) => {
+  if (!time) return ''
+  const date = new Date(time)
+  return date.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+const formatKey = (key: string) => {
+  const keyMap: Record<string, string> = {
+    courseName: '课程名称',
+    homeworkTitle: '作业标题',
+    deadline: '截止时间',
+    score: '成绩',
+    studentName: '学生姓名',
+    senderName: '发送人',
+    friendName: '好友姓名'
+  }
+  return keyMap[key] || key
 }
 
 const markAllAsRead = async () => {
-  // 假设后端有批量标记接口，或循环调用
-  await Promise.all(messages.value.filter(m => !m.isRead).map(m => MessageAPI.markAsRead(m.id)))
-  messages.value.forEach(m => m.isRead = true)
+  await messageStore.markAllMessagesAsRead()
   ElMessage.success('已全部标记为已读')
 }
 
 const handleJump = (link: string) => {
   if (link) router.push(link)
 }
-
-const sendReply = () => {
-  if (!replyText.value) return
-  // 调用回复接口
-  ElMessage.success('回复已发送给学生')
-  replyText.value = ''
-}
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .messages-container {
   height: calc(100vh - 120px);
   display: flex;
   flex-direction: column;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .page-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
-}
+  padding: 20px 24px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fafafa;
 
-.title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-}
+  .header-info {
+    .title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      color: #303133;
+    }
 
-.subtitle {
-  font-size: 14px;
-  color: #909399;
+    .subtitle {
+      font-size: 14px;
+      color: #909399;
+      margin-left: 12px;
+    }
+  }
 }
 
 .messages-layout {
   flex: 1;
   display: flex;
-  background: #fff;
-  border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #f0f0f0;
 }
 
-/* Sidebar Styles */
 .message-sidebar {
   width: 320px;
   border-right: 1px solid #f0f0f0;
   display: flex;
   flex-direction: column;
+  background: #fafafa;
 }
 
 .sidebar-search {
   padding: 16px;
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .sidebar-tabs {
   padding: 0 16px;
-}
+  background: #fafafa;
 
-.sidebar-tabs :deep(.el-tabs__header) {
-  margin-bottom: 0;
-}
+  :deep(.el-tabs__header) {
+    margin-bottom: 0;
+  }
 
-.sidebar-tabs :deep(.el-tabs__nav-wrap::after) {
-  display: none;
+  :deep(.el-tabs__nav-wrap::after) {
+    display: none;
+  }
+
+  :deep(.el-tabs__item) {
+    padding: 12px 16px;
+    font-size: 14px;
+  }
 }
 
 .list-scrollbar {
@@ -308,25 +410,31 @@ const sendReply = () => {
   gap: 12px;
   cursor: pointer;
   position: relative;
-  transition: background 0.2s;
-  border-bottom: 1px solid #f9f9f9;
-}
+  transition: all 0.2s;
+  border-bottom: 1px solid #f0f0f0;
 
-.msg-item:hover {
-  background: #fcfcfc;
-}
+  &:hover {
+    background: #f5f7fa;
+  }
 
-.msg-item.active {
-  background: #f0f7ff;
+  &.active {
+    background: #ecf5ff;
+  }
+
+  &.unread {
+    background: #fff;
+  }
 }
 
 .msg-indicator {
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 24px;
   background: #409EFF;
+  border-radius: 0 2px 2px 0;
 }
 
 .msg-avatar {
@@ -337,11 +445,14 @@ const sendReply = () => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
+  font-size: 20px;
 
-.msg-avatar.system { background: #e6f7ff; color: #1890ff; }
-.msg-avatar.question { background: #fff7e6; color: #faad14; }
-.msg-avatar.feedback { background: #f6ffed; color: #52c41a; }
+  &.system { background: #e6f7ff; color: #1890ff; }
+  &.homework { background: #fff7e6; color: #faad14; }
+  &.grade { background: #f6ffed; color: #52c41a; }
+  &.friend { background: #f9f0ff; color: #722ed1; }
+  &.message { background: #e6f7ff; color: #1890ff; }
+}
 
 .msg-info {
   flex: 1;
@@ -352,7 +463,7 @@ const sendReply = () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .msg-title {
@@ -362,11 +473,14 @@ const sendReply = () => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1;
 }
 
 .msg-time {
   font-size: 12px;
-  color: #bfbfbf;
+  color: #8c8c8c;
+  margin-left: 8px;
+  flex-shrink: 0;
 }
 
 .msg-brief {
@@ -374,20 +488,21 @@ const sendReply = () => {
   color: #8c8c8c;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   overflow: hidden;
+  line-height: 1.4;
 }
 
-/* Content Styles */
 .message-content {
   flex: 1;
   display: flex;
   flex-direction: column;
   background: #fff;
+  overflow: hidden;
 }
 
 .content-header {
-  padding: 16px 24px;
+  padding: 20px 24px;
   border-bottom: 1px solid #f0f0f0;
   display: flex;
   justify-content: space-between;
@@ -401,34 +516,39 @@ const sendReply = () => {
 }
 
 .sender-avatar {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 24px;
+
+  &.system { background: #e6f7ff; color: #1890ff; }
+  &.homework { background: #fff7e6; color: #faad14; }
+  &.grade { background: #f6ffed; color: #52c41a; }
+  &.friend { background: #f9f0ff; color: #722ed1; }
+  &.message { background: #e6f7ff; color: #1890ff; }
 }
 
-.sender-avatar.system { background: #e6f7ff; color: #1890ff; }
-.sender-avatar.question { background: #fff7e6; color: #faad14; }
-.sender-avatar.feedback { background: #f6ffed; color: #52c41a; }
+.sender-detail {
+  .sender-name {
+    font-weight: 600;
+    font-size: 16px;
+    color: #262626;
+  }
 
-.sender-name {
-  font-weight: 600;
-  font-size: 16px;
-  color: #262626;
-}
-
-.msg-full-time {
-  font-size: 12px;
-  color: #bfbfbf;
+  .msg-full-time {
+    font-size: 12px;
+    color: #8c8c8c;
+    margin-top: 4px;
+  }
 }
 
 .content-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .content-body {
@@ -439,8 +559,10 @@ const sendReply = () => {
 
 .body-title {
   font-size: 24px;
-  margin: 0 0 24px 0;
+  font-weight: 700;
   color: #1a1a1a;
+  margin: 0 0 20px 0;
+  line-height: 1.4;
 }
 
 .body-text {
@@ -448,51 +570,69 @@ const sendReply = () => {
   line-height: 1.8;
   color: #434343;
   white-space: pre-wrap;
+  word-break: break-word;
 }
 
-.reference-card {
-  margin-top: 40px;
+.extra-info {
+  margin-top: 32px;
+  padding: 20px;
   background: #f8f9fb;
   border-radius: 8px;
-  padding: 16px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
   border: 1px solid #f0f0f0;
+
+  .extra-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #606266;
+    margin-bottom: 16px;
+  }
+
+  .extra-content {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 12px;
+  }
+
+  .extra-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    .extra-label {
+      font-size: 12px;
+      color: #909399;
+    }
+
+    .extra-value {
+      font-size: 14px;
+      color: #303133;
+      font-weight: 500;
+    }
+  }
 }
 
-.ref-icon {
-  width: 40px;
-  height: 40px;
-  background: #fff;
-  border-radius: 4px;
+.accept-section {
+  padding: 20px 40px;
+  border-top: 1px solid #f0f0f0;
+  background: #fafafa;
+
+  .el-button {
+    width: 100%;
+  }
+}
+
+.accepted-section {
+  padding: 20px 40px;
+  border-top: 1px solid #f0f0f0;
+  background: #fafafa;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #409EFF;
-}
 
-.ref-name {
-  font-weight: 600;
-  font-size: 14px;
-  color: #262626;
-}
-
-.ref-tip {
-  font-size: 12px;
-  color: #8c8c8c;
-}
-
-.content-footer {
-  padding: 24px 40px;
-  border-top: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-.footer-actions {
-  margin-top: 12px;
-  display: flex;
-  justify-content: flex-end;
+  .el-tag {
+    font-size: 16px;
+    padding: 8px 24px;
+  }
 }
 
 .empty-detail {
@@ -503,10 +643,10 @@ const sendReply = () => {
   justify-content: center;
   color: #bfbfbf;
   gap: 16px;
-}
 
-.empty-detail p {
-  margin: 0;
-  font-size: 14px;
+  p {
+    margin: 0;
+    font-size: 14px;
+  }
 }
 </style>

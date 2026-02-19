@@ -16,9 +16,9 @@
           <span>学生列表 ({{ filteredStudents.length }})</span>
         </div>
         <el-scrollbar class="student-list-scroll">
-          <div 
-            v-for="s in filteredStudents" 
-            :key="s.id" 
+          <div
+            v-for="s in filteredStudents"
+            :key="s.id"
             class="student-item"
             :class="{ active: selectedStudent?.id === s.id }"
             @click="handleStudentChange(s)"
@@ -36,7 +36,7 @@
         </el-scrollbar>
       </div>
 
-      <div class="stats-detail">
+      <div class="stats-detail" v-loading="loadingDetail">
         <el-scrollbar v-if="selectedStudent">
           <div class="detail-content">
             <el-row :gutter="20">
@@ -76,7 +76,7 @@
             </el-card>
           </div>
         </el-scrollbar>
-        
+
         <div v-else class="empty-placeholder">
           <el-icon :size="80" color="#E4E7ED"><User /></el-icon>
           <h3>请选择一名学生查看详情</h3>
@@ -91,10 +91,27 @@ import { ref, computed, onMounted, markRaw } from 'vue'
 import { Search, Refresh, User, Timer, View, Trophy } from '@element-plus/icons-vue'
 import * as UserAPI from '@/api/user'
 
+interface Grade {
+  homeworkTitle: string;
+  courseName: string;
+  score: number;
+  comment?: string;
+}
+
+interface Student {
+  id: number;
+  name: string;
+  avatar?: string;
+  averageScore?: number;
+  enrolledCourses?: number;
+  level?: number;
+  grades?: Grade[];
+}
+
 const searchQuery = ref('')
-const selectedStudent = ref<any>(null)
-const students = ref<any[]>([])
-const studentGrades = ref<any[]>([])
+const selectedStudent = ref<Student | null>(null)
+const students = ref<Student[]>([])
+const studentGrades = ref<Grade[]>([])
 
 const filteredStudents = computed(() => {
   if (!searchQuery.value) return students.value
@@ -116,8 +133,8 @@ onMounted(async () => {
 async function fetchData() {
   try {
     const res = await UserAPI.getStudentStats()
-    students.value = (res as any[]) || []
-    if (students.value.length > 0) {
+    students.value = (res as unknown as Student[]) || []
+    if (students.value.length > 0 && students.value[0]) {
       handleStudentChange(students.value[0])
     }
   } catch (error) {
@@ -125,12 +142,18 @@ async function fetchData() {
   }
 }
 
-async function handleStudentChange(student: any) {
+const loadingDetail = ref(false)
+
+async function handleStudentChange(student: Student) {
   selectedStudent.value = student
-  studentGrades.value = [
-    { homeworkTitle: '第一章练习', courseName: 'Java程序设计', score: 85, comment: '完成得很好' },
-    { homeworkTitle: '第二章作业', courseName: 'Java程序设计', score: 92, comment: '思路清晰' }
-  ]
+  try {
+    loadingDetail.value = true
+    // 💡 提示：在实际生产环境中，这里应当调用 API 获取该学生的详细成绩
+    // 目前根据接口返回的 student 对象直接展示基础信息，成绩列表设为空或从 student.grades 中提取
+    studentGrades.value = student.grades || []
+  } finally {
+    loadingDetail.value = false
+  }
 }
 </script>
 

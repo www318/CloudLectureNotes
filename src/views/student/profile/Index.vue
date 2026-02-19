@@ -23,9 +23,9 @@
           </div>
 
           <div class="profile-menu mt-32">
-            <div 
-              v-for="item in menuItems" 
-              :key="item.key" 
+            <div
+              v-for="item in menuItems"
+              :key="item.key"
               class="menu-item"
               :class="{ active: activeSection === item.key }"
               @click="activeSection = item.key"
@@ -46,7 +46,7 @@
                 {{ isEditing ? '保存' : '编辑' }}
               </el-button>
             </div>
-            
+
             <el-form label-position="top" class="mt-24">
               <el-row :gutter="20">
                 <el-col :span="12">
@@ -117,6 +117,81 @@
               </el-table>
             </div>
           </div>
+
+          <div v-if="activeSection === 'medals'" class="section-content">
+            <div class="section-header">
+              <h3>荣誉勋章</h3>
+            </div>
+            <div v-if="medals.length === 0" class="empty-medals">
+              <el-empty description="还没有获得勋章，加油学习吧" />
+            </div>
+            <el-row v-else :gutter="20" class="mt-24">
+              <el-col :span="6" v-for="medal in medals" :key="medal.id">
+                <div class="medal-item">
+                  <div class="medal-icon-wrap">
+                    <el-icon :size="48" color="#E6A23C"><Trophy /></el-icon>
+                  </div>
+                  <div class="medal-info">
+                    <div class="medal-name">{{ medal.name }}</div>
+                    <div class="medal-desc">{{ medal.description }}</div>
+                    <div v-if="medal.achievedAt" class="medal-time">{{ new Date(medal.achievedAt).toLocaleDateString() }}</div>
+                  </div>
+                </div>
+              </el-col>
+            </el-row>
+          </div>
+
+          <div v-if="activeSection === 'annotate'" class="section-content">
+            <div class="section-header">
+              <h3>我的批注</h3>
+            </div>
+            <el-empty description="此功能正在快马加鞭赶来中..." />
+          </div>
+
+          <div v-if="activeSection === 'download'" class="section-content">
+            <div class="section-header">
+              <h3>下载中心</h3>
+            </div>
+            <el-empty description="暂无下载记录" />
+          </div>
+
+          <div v-if="activeSection === 'follows'" class="section-content">
+            <div class="section-header">
+              <h3>关注列表</h3>
+            </div>
+            
+            <div class="follow-tabs mt-24">
+              <el-radio-group v-model="followTab" @change="loadFollowList">
+                <el-radio-button label="following">我关注的 ({{ followStats.following }})</el-radio-button>
+                <el-radio-button label="followers">关注我的 ({{ followStats.followers }})</el-radio-button>
+              </el-radio-group>
+            </div>
+            
+            <div v-loading="followLoading" class="follow-list mt-24">
+              <div v-if="followList.length === 0" class="empty-follow">
+                <el-empty :description="followTab === 'following' ? '还没有关注任何人' : '还没有人关注你'" />
+              </div>
+              
+              <div v-else class="follow-grid">
+                <div 
+                  v-for="user in followList" 
+                  :key="user.id" 
+                  class="follow-card"
+                  @click="goToUserProfile(user.id)"
+                >
+                  <el-avatar :size="60" :src="user.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
+                  <div class="follow-info">
+                    <div class="follow-name">{{ user.name }}</div>
+                    <div class="follow-role">
+                      <el-tag size="small" :type="user.role === 'student' ? 'info' : user.role === 'teacher' ? 'warning' : 'danger'">
+                        {{ user.role === 'student' ? '学生' : user.role === 'teacher' ? '教师' : '管理员' }}
+                      </el-tag>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -124,46 +199,161 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, markRaw } from 'vue'
-import { User, DataAnalysis, Setting, Reading, CircleCheck, Star } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted, markRaw, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { 
+  User, DataAnalysis, Medal, Reading, 
+  CircleCheck, Star, Trophy, EditPen, Download, UserPlus 
+} from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import * as UserAPI from '@/api/user'
+import { getFollowingList, getFollowerList, type FollowStatus } from '@/api/follow'
+import { getUserId } from '@/utils/request'
 
+interface UserInfo {
+  id: number;
+  username: string;
+  name: string;
+  role: string;
+  level: number;
+}
+
+interface Progress {
+  totalCourses: number;
+  completedCourses: number;
+  averageGrade: number;
+}
+
+interface Grade {
+  homeworkTitle: string;
+  courseName: string;
+  score: number;
+  comment?: string;
+}
+
+interface MedalData {
+  id: number;
+  name: string;
+  icon: string;
+  description: string;
+  achievedAt: string;
+}
+
+const route = useRoute()
+const router = useRouter()
 const activeSection = ref('info')
 const isEditing = ref(false)
 const saving = ref(false)
 
-const userInfo = ref<any>({})
-const profileForm = reactive({
+const userInfo = ref<Partial<UserInfo>>({})
+const profileForm = reactive<UserInfo>({
   username: '',
   name: '',
   role: '',
   level: 1
 })
 
-const progress = ref<any>({})
-const grades = ref<any[]>([])
+const progress = ref<Partial<Progress>>({})
+const grades = ref<Grade[]>([])
+const medals = ref<MedalData[]>([])
+
+// 关注列表相关
+const followTab = ref<'following' | 'followers'>('following')
+const followList = ref<FollowStatus[]>([])
+const followLoading = ref(false)
+const followStats = ref({ following: 0, followers: 0 })
 
 const menuItems = [
   { key: 'info', label: '个人资料', icon: markRaw(User) },
   { key: 'stats', label: '学习统计', icon: markRaw(DataAnalysis) },
+  { key: 'medals', label: '荣誉勋章', icon: markRaw(Medal) },
+  { key: 'annotate', label: '我的批注', icon: markRaw(EditPen) },
+  { key: 'download', label: '下载中心', icon: markRaw(Download) },
+  { key: 'follows', label: '关注列表', icon: markRaw(UserPlus) },
 ]
 
-onMounted(async () => {
-  await fetchProfile()
-  await fetchProgress()
-  await fetchGrades()
+// Sync activeSection with query param 'tab'
+watch(() => route.query.tab, (newTab) => {
+  if (newTab && menuItems.some(item => item.key === newTab)) {
+    activeSection.value = newTab as string
+  }
+}, { immediate: true })
+
+// Update URL when section changes
+watch(activeSection, (newSection) => {
+  if (route.query.tab !== newSection) {
+    router.replace({ query: { ...route.query, tab: newSection } })
+  }
 })
+
+onMounted(async () => {
+  await Promise.all([
+    fetchProfile(),
+    fetchProgress(),
+    fetchGrades(),
+    fetchMedals()
+  ])
+  
+  // 如果当前是关注列表页面，加载关注数据
+  if (activeSection.value === 'follows') {
+    await loadFollowList()
+  }
+})
+
+// 监听页面切换，当切换到关注列表时加载数据
+watch(activeSection, async (newSection) => {
+  if (newSection === 'follows') {
+    await loadFollowList()
+  }
+})
+
+async function loadFollowList() {
+  followLoading.value = true
+  try {
+    const currentUserId = getUserId()
+    if (!currentUserId) {
+      ElMessage.warning('请先登录')
+      return
+    }
+    
+    if (followTab.value === 'following') {
+      const res = await getFollowingList(currentUserId)
+      followList.value = res || []
+    } else {
+      const res = await getFollowerList(currentUserId)
+      followList.value = res || []
+    }
+  } catch (error) {
+    console.error('加载关注列表失败:', error)
+    ElMessage.error('加载关注列表失败')
+  } finally {
+    followLoading.value = false
+  }
+}
+
+function goToUserProfile(userId: number) {
+  router.push(`/forum/user/${userId}`)
+}
+
+async function fetchMedals() {
+  try {
+    const res = await UserAPI.getMedals()
+    medals.value = res as MedalData[] || []
+  } catch (error) {
+    console.error('获取勋章失败:', error)
+  }
+}
 
 async function fetchProfile() {
   try {
     const res = await UserAPI.getUserProfile()
-    userInfo.value = res as any
-    profileForm.username = res.username || ''
-    profileForm.name = res.name || ''
-    profileForm.role = res.role || ''
-    profileForm.level = res.level || 1
-  } catch (error: any) {
+    const data = res as UserInfo
+    userInfo.value = data
+    profileForm.username = data.username || ''
+    profileForm.name = data.name || ''
+    profileForm.role = data.role || ''
+    profileForm.level = data.level || 1
+  } catch (error: unknown) {
     console.error('获取个人信息失败:', error)
   }
 }
@@ -171,8 +361,8 @@ async function fetchProfile() {
 async function fetchProgress() {
   try {
     const res = await UserAPI.getStudentProgress()
-    progress.value = (res as any) || {}
-  } catch (error) {
+    progress.value = res as Progress || {}
+  } catch (error: unknown) {
     console.error('获取学习进度失败:', error)
   }
 }
@@ -180,8 +370,8 @@ async function fetchProgress() {
 async function fetchGrades() {
   try {
     const res = await UserAPI.getMyGrades()
-    grades.value = (res as any[]) || []
-  } catch (error) {
+    grades.value = res as Grade[] || []
+  } catch (error: unknown) {
     console.error('获取成绩失败:', error)
   }
 }
@@ -191,7 +381,7 @@ async function saveProfile() {
     isEditing.value = true
     return
   }
-  
+
   try {
     saving.value = true
     await UserAPI.updateUserProfile({ name: profileForm.name })
@@ -199,6 +389,7 @@ async function saveProfile() {
     isEditing.value = false
     fetchProfile()
   } catch (error) {
+    console.error('保存失败:', error)
     ElMessage.error('保存失败')
   } finally {
     saving.value = false
@@ -236,6 +427,25 @@ async function saveProfile() {
 .stat-card .val { font-size: 28px; font-weight: bold; color: #262626; }
 .stat-card .label { font-size: 13px; color: #8c8c8c; }
 
+.medal-item { display: flex; flex-direction: column; align-items: center; padding: 20px; background: #fffcf5; border: 1px solid #ffe58f; border-radius: 16px; transition: all 0.3s; }
+.medal-item:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(230, 162, 60, 0.2); }
+.medal-icon-wrap { width: 80px; height: 80px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.05); }
+.medal-name { font-weight: bold; color: #262626; margin-bottom: 4px; }
+.medal-desc { font-size: 12px; color: #8c8c8c; margin-bottom: 4px; text-align: center; }
+.medal-time { font-size: 11px; color: #8c8c8c; }
+.empty-medals { padding: 40px 0; }
+
 .mt-32 { margin-top: 32px; }
 .mt-16 { margin-top: 16px; }
+.mt-24 { margin-top: 24px; }
+
+/* 关注列表样式 */
+.follow-tabs { display: flex; justify-content: center; }
+.empty-follow { padding: 40px 0; }
+.follow-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.follow-card { display: flex; flex-direction: column; align-items: center; padding: 20px; background: #f8f9fb; border-radius: 16px; cursor: pointer; transition: all 0.3s; }
+.follow-card:hover { background: #e6f7ff; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+.follow-info { margin-top: 12px; text-align: center; }
+.follow-name { font-weight: bold; color: #262626; margin-bottom: 4px; }
+.follow-role { margin-top: 4px; }
 </style>

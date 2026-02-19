@@ -3,9 +3,11 @@
     <!-- Header -->
     <el-header class="student-header">
       <div class="header-left">
-        <div class="logo" @click="$router.push('/student')">
-          <el-icon :size="28" color="#409EFF"><Cloudy /></el-icon>
-          <span class="logo-text">云讲义学习平台</span>
+        <div class="logo" @click="router.push('/student')">
+          <div class="logo-icon-wrap">
+            <el-icon :size="24" color="#fff"><Cloudy /></el-icon>
+          </div>
+          <span class="logo-text">云讲义 <span class="accent">CloudLecture</span></span>
         </div>
       </div>
 
@@ -15,111 +17,116 @@
         class="student-nav"
         router
       >
-        <el-menu-item index="/student/home">首页</el-menu-item>
-        <el-menu-item index="/student/lectures">讲义库</el-menu-item>
-        <el-menu-item index="/student/favorites">收藏夹</el-menu-item>
-        <el-menu-item index="/student/messages">消息通知</el-menu-item>
-        <el-menu-item index="/student/profile">个人中心</el-menu-item>
+        <el-menu-item index="/student/home">仪表盘</el-menu-item>
+        <el-menu-item index="/student/faq">智能问答</el-menu-item>
+        <el-menu-item index="/forum">论坛</el-menu-item>
+        <el-menu-item index="/student/my-posts">我的帖子</el-menu-item>
+        <el-menu-item index="/student/lectures">讲义广场</el-menu-item>
+        <el-menu-item index="/student/homework">我的作业</el-menu-item>
+        <el-menu-item index="/student/classes">我的班级</el-menu-item>
+        <el-menu-item index="/student/messages">消息中心</el-menu-item>
+        <el-menu-item index="/student/favorites">收藏书架</el-menu-item>
       </el-menu>
 
       <div class="header-right">
-        <el-popover
-          placement="bottom-end"
-          :width="320"
-          trigger="click"
-          popper-class="notification-popover"
-        >
-          <template #reference>
-            <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="notice-badge">
-              <el-icon :size="20"><Bell /></el-icon>
-            </el-badge>
-          </template>
-          <div class="popover-header">
-            <span>通知消息</span>
-            <el-button link type="primary" @click="markAllRead">全部已读</el-button>
-          </div>
-          <el-scrollbar max-height="400px">
-            <div class="notice-list">
-              <div v-for="n in notifications" :key="n.id" class="notice-item" @click="$router.push('/student/messages')">
-                <div class="notice-icon" :class="n.type">
-                  <el-icon><component :is="n.icon" /></el-icon>
-                </div>
-                <div class="notice-info">
-                  <div class="notice-title">{{ n.title }}</div>
-                  <div class="notice-time">{{ n.time }}</div>
-                </div>
+        <div class="notice-trigger" @click="goToNotifications">
+          <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="notice-badge">
+            <el-icon :size="22"><Bell /></el-icon>
+          </el-badge>
+        </div>
+
+        <div class="user-dropdown-wrap">
+          <el-dropdown trigger="click">
+            <div class="user-profile-youth">
+              <el-avatar :size="36" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Student" class="user-avatar-glow" />
+              <div class="user-meta">
+                <span class="user-name">{{ userName }}</span>
+                <span class="user-status">LV.8 知识达人</span>
               </div>
+              <el-icon class="arrow-icon"><ArrowDown /></el-icon>
             </div>
-          </el-scrollbar>
-          <div class="popover-footer">
-            <el-button block @click="$router.push('/student/messages')">查看全部消息</el-button>
-          </div>
-        </el-popover>
-        <el-divider direction="vertical" />
-        <el-dropdown trigger="click">
-          <div class="user-profile">
-            <el-avatar :size="32" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Student" />
-            <span class="user-name">{{ userName }}</span>
-            <el-icon><ArrowDown /></el-icon>
-          </div>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="$router.push('/student/profile')">个人中心</el-dropdown-item>
-              <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+            <template #dropdown>
+              <el-dropdown-menu class="youth-dropdown-menu">
+                <el-dropdown-item @click="router.push('/student/profile')">
+                  <el-icon><User /></el-icon>个人进化中心
+                </el-dropdown-item>
+                <el-dropdown-item @click="router.push('/student/history')">
+                  <el-icon><Timer /></el-icon>学习轨迹
+                </el-dropdown-item>
+                <el-dropdown-item divided @click="handleLogout" class="logout-item">
+                  <el-icon><SwitchButton /></el-icon>退出登录
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </div>
     </el-header>
 
     <el-container class="main-body">
       <!-- Sidebar -->
-      <el-aside width="240px" class="student-sidebar" v-if="showSidebar">
-        <div class="sidebar-search">
-          <el-input 
-            v-model="sideSearch" 
-            placeholder="全站检索讲义..." 
+      <el-aside width="280px" class="student-sidebar" v-if="showSidebar">
+        <div class="sidebar-search-youth">
+          <el-input
+            v-model="sideSearch"
+            placeholder="搜索全站资源..."
             :prefix-icon="Search"
             clearable
+            class="youth-sidebar-input"
           />
         </div>
-        
+
         <div class="sidebar-section">
-          <div class="section-title">讲义分类导航</div>
-          <el-scrollbar height="400px">
-            <el-tree 
-              :data="categories" 
-              :props="defaultProps" 
-              @node-click="handleNodeClick"
-              highlight-current
-              class="category-tree"
-            >
-              <template #default="{ node, data }">
-                <span class="custom-tree-node">
-                  <el-icon v-if="data.icon" class="node-icon"><component :is="data.icon" /></el-icon>
-                  <span class="node-label">{{ node.label }}</span>
-                </span>
-              </template>
-            </el-tree>
-          </el-scrollbar>
+          <div class="section-title-youth">
+            <span class="dot"></span> 资源分类导航
+          </div>
+          <div class="tree-container-youth">
+            <el-scrollbar height="350px">
+              <el-tree
+                :data="categories"
+                :props="defaultProps"
+                @node-click="handleNodeClick"
+                highlight-current
+                class="category-tree-youth"
+              >
+                <template #default="{ node, data }">
+                  <span class="custom-tree-node">
+                    <el-icon v-if="data.icon" class="node-icon"><component :is="data.icon" /></el-icon>
+                    <span class="node-label">{{ node.label }}</span>
+                  </span>
+                </template>
+              </el-tree>
+            </el-scrollbar>
+          </div>
         </div>
 
-        <div class="sidebar-section mt-20">
-          <div class="section-title">快捷入口</div>
-          <el-menu class="quick-nav" router :default-active="$route.path">
-            <el-menu-item index="/student/history">
-              <el-icon><Timer /></el-icon>
-              <span>最近浏览</span>
-            </el-menu-item>
-            <el-menu-item index="/student/profile?tab=annotate">
-              <el-icon><EditPen /></el-icon>
-              <span>我的批注</span>
-            </el-menu-item>
-            <el-menu-item index="/student/profile?tab=download">
-              <el-icon><Download /></el-icon>
-              <span>下载中心</span>
-            </el-menu-item>
-          </el-menu>
+        <div class="sidebar-section mt-32">
+          <div class="section-title-youth">
+            <span class="dot"></span> 快速传送门
+          </div>
+          <div class="quick-nav-youth">
+            <div
+              v-for="item in quickLinks"
+              :key="item.path"
+              class="quick-item"
+              :class="{ active: route.fullPath === item.path }"
+              @click="router.push(item.path)"
+            >
+              <div class="quick-icon" :style="{ background: item.color }">
+                <el-icon><component :is="item.icon" /></el-icon>
+              </div>
+              <span class="quick-label">{{ item.label }}</span>
+              <el-icon class="arrow"><ArrowRight /></el-icon>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-ad-card">
+          <div class="ad-content">
+            <h4>学霸挑战赛</h4>
+            <p>参与答题赢取限定勋章 ✨</p>
+            <el-button size="small" round type="primary">立即围观</el-button>
+          </div>
         </div>
       </el-aside>
 
@@ -127,13 +134,22 @@
       <el-main class="student-main">
         <div class="content-wrapper">
           <router-view v-slot="{ Component }">
-            <transition name="fade" mode="out-in">
-              <component :is="Component" />
+            <transition name="page-natural" mode="out-in">
+              <component :is="Component" :key="route.fullPath" />
             </transition>
           </router-view>
         </div>
-        <el-footer class="student-footer">
-          <p>© 2026 云讲义学习平台 | <el-button link>帮助中心</el-button> | 技术支持：IT服务部</p>
+        <el-footer class="student-footer-youth">
+          <div class="footer-content">
+            <p>© 2026 云讲义平台 | 数字化讲义闭环生态 🚀</p>
+            <div class="footer-links">
+              <span>帮助中心</span>
+              <span class="divider"></span>
+              <span>隐私协议</span>
+              <span class="divider"></span>
+              <span>问题反馈</span>
+            </div>
+          </div>
         </el-footer>
       </el-main>
     </el-container>
@@ -141,68 +157,111 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, markRaw, shallowRef } from 'vue'
+import { ref, computed, onMounted, onUnmounted, markRaw, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import {
-  Cloudy, Bell, ArrowDown, Search, Timer, EditPen, Download,
+  Cloudy, Bell, ArrowDown, Search, Timer, EditPen,
   Monitor, Management, Notebook, Connection,
-  ChatDotRound, Warning, CircleCheck, Document, Trophy, InfoFilled, WarningFilled
+  ChatDotRound, Document, Trophy, InfoFilled, WarningFilled,
+  User, SwitchButton, ArrowRight, Collection, Star
 } from '@element-plus/icons-vue'
-import * as MessageAPI from '@/api/messages'
 import * as UserAPI from '@/api/user'
+import * as CategoryAPI from '@/api/categories'
+import type { Category } from '@/types'
+import { useMessageStore, type WebSocketNotification } from '@/stores/message'
+import { logout } from '@/api/auth'
+import { clearToken } from '@/utils/request'
+import wsService from '@/utils/websocket'
+import Cookies from 'js-cookie'
 
 const route = useRoute()
 const router = useRouter()
+const messageStore = useMessageStore()
+
+const unreadCount = computed(() => messageStore.unreadCount)
+const userName = ref('同学')
 const activeMenu = computed(() => route.path)
 const sideSearch = ref('')
-const unreadCount = ref(0)
-const notifications = ref<any[]>([])
-const userName = ref('陈同学')
+
+const quickLinks = [
+  { label: '最近浏览记录', path: '/student/history', icon: markRaw(Timer), color: '#667eea' },
+  { label: '我的收藏书架', path: '/student/favorites', icon: markRaw(Star), color: '#ff9f43' },
+  { label: '我的联系人', path: '/student/contacts', icon: markRaw(Connection), color: '#6ab04c' },
+  { label: '在线聊天室', path: '/student/messages', icon: markRaw(ChatDotRound), color: '#3498db' },
+  { label: '我的作业', path: '/student/homework', icon: markRaw(EditPen), color: '#ff6b6b' },
+  { label: '灵感标注集', path: '/student/profile?tab=annotate', icon: markRaw(Collection), color: '#feca57' },
+  { label: '我的勋章墙', path: '/student/profile?tab=medals', icon: markRaw(Trophy), color: '#48dbfb' }
+]
 
 onMounted(() => {
-  fetchNotifications()
+  // 确保 WebSocket 已连接
+  if (!wsService.isConnected()) {
+    wsService.autoConnectIfNeeded()
+  }
+
+  // 初始化消息数据
+  messageStore.fetchNotifications()
+  messageStore.fetchUnreadCount()
+
   fetchUserInfo()
+  fetchCategories()
 })
 
-async function fetchNotifications() {
-  const res = await MessageAPI.getMessages({ limit: 5 })
-  notifications.value = ((res as any[]) || []).map(n => ({
-    ...n,
-    icon: markRaw(getIconByType(n.type))
-  }))
-  
-  const countRes = await MessageAPI.getUnreadCount()
-  unreadCount.value = (countRes as any)?.count || 0
+onUnmounted(() => {
+  // 移除监听器
+  const handler = ((e: CustomEvent) => {
+    messageStore.addNotification(e.detail as WebSocketNotification)
+  }) as EventListener
+  window.removeEventListener('ws-notification', handler)
+})
+
+async function fetchCategories() {
+  try {
+    const res = await CategoryAPI.getCategories()
+    const data = (res as unknown as { data: Category[] }).data || []
+    if (data.length > 0) {
+      categories.value = data
+    }
+  } catch {
+    // Keep defaults if failed
+  }
 }
 
-function getIconByType(type: string) {
-  const iconMap: Record<string, any> = {
-    homework: Document,
-    grade: Trophy,
-    message: ChatDotRound,
-    system: InfoFilled,
-    warning: WarningFilled
+function getIconByType(type: string): Component {
+  const iconMap: Record<string, Component> = {
+    homework: markRaw(Document),
+    grade: markRaw(Trophy),
+    reply: markRaw(ChatDotRound),
+    system: markRaw(InfoFilled),
+    warning: markRaw(WarningFilled)
   }
-  return iconMap[type] || Bell
+  return iconMap[type] || markRaw(Bell)
 }
 
 async function fetchUserInfo() {
-  const res = await UserAPI.getUserProfile()
-  userName.value = (res as any)?.name || '学生'
+  try {
+    const res = await UserAPI.getUserProfile()
+    const data = res as Record<string, unknown>
+    userName.value = (data?.name as string) || '同学'
+  } catch {
+    userName.value = '同学'
+  }
 }
 
-async function markAllRead() {
-  await Promise.all(notifications.value.filter(n => !n.isRead).map(n => MessageAPI.markAsRead(n.id)))
-  notifications.value.forEach(n => n.isRead = true)
-  unreadCount.value = 0
+function goToNotifications() {
+  // 跳转到消息中心的消息通知Tab
+  router.push({
+    path: '/student/messages',
+    query: { tab: 'notifications' }
+  })
 }
 
-// Only show sidebar on library and home
 const showSidebar = computed(() => {
-  return ['/student/lectures', '/student/home'].includes(route.path)
+  return route.path.startsWith('/student')
 })
 
-const categories = shallowRef([
+const categories = ref([
   {
     label: '计算机科学',
     icon: markRaw(Monitor),
@@ -243,13 +302,21 @@ const defaultProps = {
   label: 'label'
 }
 
-const handleNodeClick = (data: any) => {
+const handleNodeClick = (data: { label: string }) => {
   router.push({ path: '/student/lectures', query: { cat: data.label } })
 }
 
 const handleLogout = async () => {
-  // await UserAPI.logout()
-  localStorage.removeItem('token')
+  try {
+    await logout()
+  } catch (e) {
+    console.warn('Logout API call failed:', e)
+  }
+  wsService.disconnect()
+  clearToken()
+  Cookies.remove('auth_token')
+  Cookies.remove('auth_role')
+  Cookies.remove('auth_user')
   router.push('/')
 }
 </script>
@@ -257,20 +324,22 @@ const handleLogout = async () => {
 <style scoped>
 .student-layout {
   height: 100vh;
-  background-color: #f5f7f9;
+  background: #f5f7fa;
 }
 
+/* Header - Professional Style */
 .student-header {
-  height: 60px;
-  background: #fff;
-  border-bottom: 1px solid #e6e8eb;
+  height: 64px !important;
+  background: #ffffff;
+  border-bottom: 1px solid #e4e7ed;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 40px;
+  padding: 0 32px;
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 1000;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .header-left .logo {
@@ -278,18 +347,65 @@ const handleLogout = async () => {
   align-items: center;
   gap: 12px;
   cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+.header-left .logo:hover {
+  opacity: 0.85;
+}
+
+.logo-icon-wrap {
+  width: 36px;
+  height: 36px;
+  background: linear-gradient(135deg, #409eff 0%, #5b8ff9 100%);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.25);
 }
 
 .logo-text {
   font-size: 18px;
-  font-weight: bold;
-  color: #2c3e50;
+  font-weight: 700;
+  color: #303133;
+  letter-spacing: -0.3px;
+}
+
+.logo-text .accent {
+  color: #409eff;
+  font-weight: 600;
 }
 
 .student-nav {
   flex: 1;
-  margin: 0 60px;
+  margin: 0 48px;
   border-bottom: none;
+  background: transparent;
+  display: flex;
+  justify-content: center;
+}
+
+.student-nav :deep(.el-menu-item) {
+  height: 64px;
+  line-height: 64px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #606266;
+  border-bottom: 2px solid transparent !important;
+  transition: all 0.3s;
+  padding: 0 20px;
+}
+
+.student-nav :deep(.el-menu-item:hover) {
+  background: transparent !important;
+  color: #409eff !important;
+}
+
+.student-nav :deep(.el-menu-item.is-active) {
+  color: #409eff !important;
+  border-bottom: 2px solid #409eff !important;
+  background: transparent !important;
 }
 
 .header-right {
@@ -298,136 +414,359 @@ const handleLogout = async () => {
   gap: 20px;
 }
 
-.notice-badge { cursor: pointer; }
+.notice-trigger {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+  color: #606266;
+}
 
-.user-profile {
+.notice-trigger:hover {
+  background: #f5f7fa;
+  color: #409eff;
+}
+
+.user-profile-youth {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
   cursor: pointer;
+  transition: background 0.3s;
+  background: #f5f7fa;
 }
 
-.user-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: #303133;
+.user-profile-youth:hover {
+  background: #ecf5ff;
 }
 
-.main-body {
-  height: calc(100vh - 60px);
+.user-avatar-glow {
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
-.student-sidebar {
-  background: #fff;
-  border-right: 1px solid #e6e8eb;
-  padding: 20px 0;
+.user-meta {
   display: flex;
   flex-direction: column;
 }
 
-.sidebar-search { padding: 0 20px 20px; }
-
-.sidebar-section { padding: 0 20px; }
-.section-title {
-  font-size: 12px;
-  font-weight: bold;
-  color: #909399;
-  text-transform: uppercase;
-  margin-bottom: 12px;
+.user-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  line-height: 1.2;
 }
 
-.category-tree {
-  --el-tree-node-content-height: 36px;
+.user-status {
+  font-size: 12px;
+  color: #909399;
+}
+
+.arrow-icon {
+  font-size: 12px;
+  color: #909399;
+  transition: transform 0.3s;
+}
+
+.user-profile-youth:hover .arrow-icon {
+  transform: rotate(180deg);
+}
+
+/* Sidebar Styling */
+.student-sidebar {
+  background: #ffffff;
+  border-right: 1px solid #e4e7ed;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 64px);
+}
+
+.sidebar-search-youth {
+  margin-bottom: 20px;
+}
+
+.youth-sidebar-input :deep(.el-input__wrapper) {
+  border-radius: 8px;
+  background: #f5f7fa;
+  box-shadow: none !important;
+  border: 1px solid #e4e7ed;
+  transition: all 0.3s;
+}
+
+.youth-sidebar-input :deep(.el-input__wrapper:hover) {
+  border-color: #409eff;
+}
+
+.youth-sidebar-input :deep(.el-input__wrapper.is-focus) {
+  border-color: #409eff;
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.1);
+}
+
+.section-title-youth {
+  font-size: 13px;
+  font-weight: 600;
+  color: #606266;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.section-title-youth .dot {
+  width: 4px;
+  height: 4px;
+  background: #409eff;
+  border-radius: 50%;
+}
+
+.category-tree-youth {
+  --el-tree-node-hover-bg-color: #ecf5ff;
+  background: transparent;
+}
+
+.category-tree-youth :deep(.el-tree-node__content) {
+  height: 36px;
+  border-radius: 6px;
+  margin-bottom: 2px;
+  transition: all 0.3s;
+}
+
+.category-tree-youth :deep(.el-tree-node.is-current > .el-tree-node__content) {
+  background-color: #ecf5ff !important;
+  color: #409eff;
+  font-weight: 600;
 }
 
 .custom-tree-node {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #606266;
 }
 
 .node-icon {
   font-size: 16px;
+  color: #909399;
+}
+
+.is-current .node-icon {
   color: #409eff;
 }
 
-.node-label {
-  color: #595959;
+.quick-nav-youth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* Notification Popover */
-.popover-header {
+.quick-item {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid #f0f2f5;
-  font-weight: bold;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: #f5f7fa;
 }
 
-.notice-list { padding: 8px 0; }
-.notice-item {
-  display: flex;
-  gap: 12px;
-  padding: 12px 16px;
-  cursor: pointer;
-  transition: background 0.2s;
+.quick-item:hover {
+  background: #ecf5ff;
+  transform: translateX(4px);
 }
-.notice-item:hover { background: #f8f9fb; }
-.notice-icon {
+
+.quick-item.active {
+  background: #ecf5ff;
+  border-left: 3px solid #409eff;
+}
+
+.quick-icon {
   width: 32px;
   height: 32px;
-  border-radius: 50%;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-}
-.notice-icon.message { background: #e6f7ff; color: #1890ff; }
-.notice-icon.info { background: #f6ffed; color: #52c41a; }
-.notice-icon.warning { background: #fff7e6; color: #fa8c16; }
-
-.notice-info { flex: 1; min-width: 0; }
-.notice-title { font-size: 13px; color: #262626; line-height: 1.4; margin-bottom: 4px; }
-.notice-time { font-size: 11px; color: #bfbfbf; }
-
-.popover-footer {
-  padding: 12px 16px;
-  border-top: 1px solid #f0f2f5;
+  color: #fff;
+  font-size: 16px;
 }
 
-.quick-nav { border: none; }
-.quick-nav :deep(.el-menu-item) {
-  height: 40px;
-  line-height: 40px;
-  border-radius: 6px;
-  margin-bottom: 4px;
-}
-.quick-nav :deep(.el-menu-item.is-active) {
-  background-color: #ecf5ff;
+.quick-label {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #606266;
 }
 
+.quick-item .arrow {
+  font-size: 12px;
+  color: #c0c4cc;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.quick-item:hover .arrow {
+  opacity: 1;
+}
+
+.sidebar-ad-card {
+  margin-top: 24px;
+  background: linear-gradient(135deg, #409eff 0%, #5b8ff9 100%);
+  border-radius: 12px;
+  padding: 20px;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.sidebar-ad-card::after {
+  content: '🎯';
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  font-size: 56px;
+  opacity: 0.15;
+}
+
+.ad-content h4 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.ad-content p {
+  font-size: 12px;
+  opacity: 0.9;
+  margin: 0 0 12px;
+}
+
+.ad-content .el-button {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+.ad-content .el-button:hover {
+  background: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+/* Main Content Area */
 .student-main {
-  padding: 24px 40px;
-  display: flex;
-  flex-direction: column;
+  padding: 24px 32px;
+  background: #f5f7fa;
   overflow-x: hidden;
 }
 
-.content-wrapper { flex: 1; }
-
-.student-footer {
-  text-align: center;
-  color: #909399;
-  font-size: 13px;
-  padding: 40px 0 20px;
+.content-wrapper {
+  min-height: calc(100vh - 200px);
 }
 
-/* Transitions */
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
+.student-footer-youth {
+  padding: 40px 0 32px;
+  border-top: 1px solid #e4e7ed;
+  background: transparent;
+  margin-top: 40px;
+}
 
-.mt-20 { margin-top: 20px; }
-.mr-6 { margin-right: 6px; }
+.footer-content {
+  text-align: center;
+  color: #909399;
+}
+
+.footer-content p {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.footer-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.footer-links span {
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.footer-links span:hover {
+  color: #409eff;
+}
+
+.divider {
+  width: 1px;
+  height: 12px;
+  background: #dcdfe6;
+}
+
+/* Page Transitions */
+.page-natural-enter-active,
+.page-natural-leave-active {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-natural-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.page-natural-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.student-main {
+  scroll-behavior: smooth;
+}
+
+/* Dropdown Menu Styling */
+.youth-dropdown-menu {
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e4e7ed;
+}
+
+.youth-dropdown-menu :deep(.el-dropdown-menu__item) {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #606266;
+  transition: all 0.3s;
+}
+
+.youth-dropdown-menu :deep(.el-dropdown-menu__item:hover) {
+  background: #ecf5ff;
+  color: #409eff;
+}
+
+.logout-item {
+  color: #f56c6c !important;
+}
+
+.logout-item:hover {
+  background: #fef0f0 !important;
+}
+
+.mt-32 {
+  margin-top: 24px;
+}
 </style>

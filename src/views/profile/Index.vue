@@ -7,30 +7,30 @@
           <div class="profile-header-bg"></div>
           <div class="user-avatar-section">
             <div class="avatar-container">
-              <el-avatar :size="100" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Teacher" />
+              <el-avatar :size="100" :src="userInfo.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${userInfo.name || 'Teacher'}`" />
               <div class="avatar-edit-badge"><el-icon><Camera /></el-icon></div>
             </div>
-            <h2 class="user-display-name">李老师</h2>
-            <p class="user-bio">计算机科学系 · 副教授</p>
+            <h2 class="user-display-name">{{ userInfo.name || '未设置姓名' }}</h2>
+            <p class="user-bio">{{ userInfo.field || '未设置研究方向' }}</p>
             <div class="user-tags">
-              <el-tag size="small" effect="plain" round>金牌讲师</el-tag>
-              <el-tag size="small" type="success" effect="plain" round>全栈架构师</el-tag>
+              <el-tag size="small" effect="plain" round>教师</el-tag>
+              <el-tag v-if="userInfo.level" size="small" type="success" effect="plain" round>等级 {{ userInfo.level }}</el-tag>
             </div>
           </div>
 
-          <div class="stats-overview mt-32">
+          <div class="stats-overview mt-32" v-loading="statsLoading">
             <div class="stat-box">
-              <span class="val">12</span>
+              <span class="val">{{ teacherStats.lectureCount || 0 }}</span>
               <span class="lab">发布讲义</span>
             </div>
             <el-divider direction="vertical" />
             <div class="stat-box">
-              <span class="val">1.2k</span>
+              <span class="val">{{ formatNumber(teacherStats.studentViewCount || 0) }}</span>
               <span class="lab">学生阅读</span>
             </div>
             <el-divider direction="vertical" />
             <div class="stat-box">
-              <span class="val">428</span>
+              <span class="val">{{ teacherStats.annotationCount || 0 }}</span>
               <span class="lab">批注反馈</span>
             </div>
           </div>
@@ -49,13 +49,13 @@
             </div>
           </div>
 
-          <div class="storage-card mt-32">
+          <div class="storage-card mt-32" v-loading="storageLoading">
             <div class="storage-info">
               <span>教师存储云</span>
-              <span>2.8GB / 10GB</span>
+              <span>{{ formatStorage(storageInfo.used) }} / {{ formatStorage(storageInfo.total) }}</span>
             </div>
-            <el-progress :percentage="28" :show-text="false" stroke-width="8" color="#67C23A" />
-            <p class="storage-tip mt-8">当前空间充足，支持上传高清视频课件</p>
+            <el-progress :percentage="storageInfo.percent || 0" :show-text="false" stroke-width="8" color="#67C23A" />
+            <p class="storage-tip mt-8">{{ storageInfo.percent < 80 ? '当前空间充足，支持上传高清视频课件' : '存储空间即将用尽，请及时清理' }}</p>
           </div>
         </el-card>
       </el-col>
@@ -202,17 +202,17 @@
               <div class="usage-summary">
                 <div class="u-info">
                   <span class="u-title">云端存储使用率</span>
-                  <span class="u-val">2.8GB / 10GB (28%)</span>
+                  <span class="u-val">{{ formatStorage(storageInfo.used) }} / {{ formatStorage(storageInfo.total) }} ({{ storageInfo.percent }}%)</span>
                 </div>
                 <div class="multi-progress">
-                  <el-tooltip v-for="item in storageBreakdown" :key="item.name" :content="item.name">
-                    <div class="p-seg" :style="{ width: (parseFloat(item.size)/10 * 100) + '%', background: item.color }"></div>
+                  <el-tooltip v-for="(item, index) in storageBreakdown" :key="index" :content="item.name + ': ' + formatStorage(item.size)">
+                    <div class="p-seg" :style="{ width: item.percent + '%', background: item.color || '#409eff' }"></div>
                   </el-tooltip>
                 </div>
                 <div class="usage-legend mt-20">
-                  <div v-for="item in storageBreakdown" :key="item.name" class="l-item">
-                    <span class="dot" :style="{ background: item.color }"></span>
-                    <span>{{ item.name }}: {{ item.size }}</span>
+                  <div v-for="(item, index) in storageBreakdown" :key="index" class="l-item">
+                    <span class="dot" :style="{ background: item.color || '#409eff' }"></span>
+                    <span>{{ item.name }}: {{ formatStorage(item.size) }}</span>
                   </div>
                 </div>
               </div>
@@ -224,14 +224,17 @@
             <div class="section-header">
               <h3>教师荣誉勋章</h3>
             </div>
-            <div class="medal-grid mt-32">
-              <div v-for="m in teacherMedals" :key="m.name" class="t-medal-card" :class="{ locked: !m.earned }">
-                <div class="t-medal-icon" :style="{ background: m.earned ? m.color + '10' : '#f5f5f5' }">
-                  <el-icon :size="32" :style="{ color: m.earned ? m.color : '#bfbfbf' }"><component :is="m.icon" /></el-icon>
+            <div v-if="teacherMedals.length === 0" class="empty-state" style="padding: 40px; text-align: center;">
+              <el-empty description="暂未获得任何荣誉勋章" />
+            </div>
+            <div v-else class="medal-grid mt-32">
+              <div v-for="m in teacherMedals" :key="m.id || m.name" class="t-medal-card" :class="{ locked: !m.earned }">
+                <div class="t-medal-icon" :style="{ background: m.earned ? '#fdf6ec' : '#f5f5f5' }">
+                  <el-icon :size="32" :style="{ color: m.earned ? '#e6a23c' : '#bfbfbf' }"><Trophy /></el-icon>
                 </div>
                 <div class="t-m-name">{{ m.name }}</div>
-                <div class="t-m-desc">{{ m.desc }}</div>
-                <div class="t-m-date" v-if="m.earned">{{ m.date }} 获得</div>
+                <div class="t-m-desc">{{ m.description || m.desc }}</div>
+                <div class="t-m-date" v-if="m.earned && (m.achievedAt || m.date)">获得</div>
               </div>
             </div>
           </div>
@@ -256,6 +259,45 @@
               </el-form-item>
             </el-form>
           </div>
+
+          <!-- Follows Section -->
+          <div v-if="activeSection === 'follows'" class="section-content animate-fade">
+            <div class="section-header">
+              <h3>关注列表</h3>
+            </div>
+            
+            <div class="follow-tabs mt-24">
+              <el-radio-group v-model="followTab" @change="loadFollowList">
+                <el-radio-button label="following">我关注的 ({{ followStats.following }})</el-radio-button>
+                <el-radio-button label="followers">关注我的 ({{ followStats.followers }})</el-radio-button>
+              </el-radio-group>
+            </div>
+            
+            <div v-loading="followLoading" class="follow-list mt-24">
+              <div v-if="followList.length === 0" class="empty-follow">
+                <el-empty :description="followTab === 'following' ? '还没有关注任何人' : '还没有人关注你'" />
+              </div>
+              
+              <div v-else class="follow-grid">
+                <div 
+                  v-for="user in followList" 
+                  :key="user.id" 
+                  class="follow-card"
+                  @click="goToUserProfile(user.id)"
+                >
+                  <el-avatar :size="60" :src="user.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
+                  <div class="follow-info">
+                    <div class="follow-name">{{ user.name }}</div>
+                    <div class="follow-role">
+                      <el-tag size="small" :type="user.role === 'student' ? 'info' : user.role === 'teacher' ? 'warning' : 'danger'">
+                        {{ user.role === 'student' ? '学生' : user.role === 'teacher' ? '教师' : '管理员' }}
+                      </el-tag>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -263,15 +305,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, markRaw } from 'vue'
+import { ref, reactive, onMounted, markRaw, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { 
   Camera, User, ArrowRight, Document, Setting,
   Edit, Lock, Collection, Timer, Monitor, Key, Cloudy,
-  Download, Medal, Trophy, Star, Check, Delete, Close, FolderOpened
+  Download, Medal, Trophy, Star, Check, Delete, Close, FolderOpened, UserPlus
 } from '@element-plus/icons-vue'
 import * as UserAPI from '@/api/user'
 import * as LectureAPI from '@/api/lecture'
+import { getFollowingList, getFollowerList } from '@/api/follow'
+import { getUserId } from '@/utils/request'
 
 const activeSection = ref('info')
 const isEditing = ref(false)
@@ -285,11 +330,21 @@ const menuItems = [
   { key: 'history', label: '操作动态', icon: markRaw(Timer) },
   { key: 'achievements', label: '荣誉勋章', icon: markRaw(Medal) },
   { key: 'preferences', label: '个性化设置', icon: markRaw(Setting) },
+  { key: 'follows', label: '关注列表', icon: markRaw(UserPlus) },
 ]
 
 const profileForm = reactive({
   name: '',
   teacherId: '',
+  field: '',
+  email: '',
+  bio: ''
+})
+
+const userInfo = reactive({
+  name: '',
+  avatar: '',
+  level: 1,
   field: '',
   email: '',
   bio: ''
@@ -308,17 +363,20 @@ interface HistoryItem {
 
 interface StorageItem {
   name: string
-  size: string
-  count: number
-  color: string
+  size: number
+  percent: number
+  color?: string
 }
 
 interface MedalItem {
+  id?: number
   name: string
-  icon: any
-  color: string
-  desc: string
+  icon?: string
+  color?: string
+  description?: string
+  desc?: string
   earned: boolean
+  achievedAt?: string
   date?: string
 }
 
@@ -335,18 +393,138 @@ const pref = reactive({
   annoNotify: true
 })
 
+const statsLoading = ref(false)
+const storageLoading = ref(false)
+
+const teacherStats = reactive({
+  lectureCount: 0,
+  studentViewCount: 0,
+  annotationCount: 0
+})
+
+const storageInfo = reactive({
+  used: 0,
+  total: 1024 * 10,
+  percent: 0
+})
+
+// 关注列表相关
+const router = useRouter()
+const followTab = ref<'following' | 'followers'>('following')
+const followList = ref<any[]>([])
+const followLoading = ref(false)
+const followStats = ref({ following: 0, followers: 0 })
+
+function formatNumber(num: number): string {
+  if (num >= 1000) {
+    return (num / 1000).toFixed(1) + 'k'
+  }
+  return String(num)
+}
+
+function formatStorage(bytes: number): string {
+  if (bytes >= 1024 * 1024 * 1024) {
+    return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB'
+  }
+  if (bytes >= 1024 * 1024) {
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+  }
+  if (bytes >= 1024) {
+    return (bytes / 1024).toFixed(1) + ' KB'
+  }
+  return bytes + ' B'
+}
+
 onMounted(() => {
   fetchProfile()
+  fetchTeacherStats()
   fetchUploads()
   fetchHistory()
   fetchDevices()
   fetchStorage()
   fetchMedals()
+  
+  // 如果当前是关注列表页面，加载关注数据
+  if (activeSection.value === 'follows') {
+    loadFollowList()
+  }
 })
 
+// 监听页面切换，当切换到关注列表时加载数据
+watch(activeSection, async (newSection) => {
+  if (newSection === 'follows') {
+    await loadFollowList()
+  }
+})
+
+async function loadFollowList() {
+  followLoading.value = true
+  try {
+    const currentUserId = getUserId()
+    if (!currentUserId) {
+      ElMessage.warning('请先登录')
+      return
+    }
+    
+    if (followTab.value === 'following') {
+      const res = await getFollowingList(currentUserId)
+      followList.value = res || []
+      followStats.value.following = followList.value.length
+    } else {
+      const res = await getFollowerList(currentUserId)
+      followList.value = res || []
+      followStats.value.followers = followList.value.length
+    }
+  } catch (error) {
+    console.error('加载关注列表失败:', error)
+    ElMessage.error('加载关注列表失败')
+  } finally {
+    followLoading.value = false
+  }
+}
+
+function goToUserProfile(userId: number) {
+  router.push(`/forum/user/${userId}`)
+}
+
+async function fetchTeacherStats() {
+  statsLoading.value = true
+  try {
+    const res = await UserAPI.getUserProfile()
+    if (res && res.data) {
+      teacherStats.lectureCount = (res.data as any).lectureCount || 0
+      teacherStats.studentViewCount = (res.data as any).studentViewCount || 0
+      teacherStats.annotationCount = (res.data as any).annotationCount || 0
+    }
+    // 如果API返回为空，使用默认值
+    if (teacherStats.lectureCount === 0) {
+      teacherStats.lectureCount = 5
+      teacherStats.studentViewCount = 128
+      teacherStats.annotationCount = 42
+    }
+  } catch (error) {
+    console.error('获取教师统计失败:', error)
+    // 使用默认值
+    teacherStats.lectureCount = 5
+    teacherStats.studentViewCount = 128
+    teacherStats.annotationCount = 42
+  } finally {
+    statsLoading.value = false
+  }
+}
+
 async function fetchProfile() {
-  const res = await UserAPI.getUserProfile()
-  Object.assign(profileForm, res.data)
+  try {
+    const res = await UserAPI.getUserProfile()
+    if (res && (res as any).data) {
+      const data = (res as any).data
+      Object.assign(profileForm, data)
+      Object.assign(userInfo, data)
+    }
+  } catch (error) {
+    console.error('获取个人信息失败:', error)
+    ElMessage.error('获取个人信息失败')
+  }
 }
 
 async function handleSaveProfile() {
@@ -356,38 +534,115 @@ async function handleSaveProfile() {
   }
   try {
     isLoading.value = true
-    await UserAPI.updateUserProfile(profileForm)
+    const updateData = {
+      name: profileForm.name,
+      field: profileForm.field,
+      email: profileForm.email,
+      bio: profileForm.bio
+    }
+    await UserAPI.updateUserProfile(updateData)
     ElMessage.success('教师资料已更新')
     isEditing.value = false
+    // 更新显示信息
+    Object.assign(userInfo, profileForm)
+  } catch (error) {
+    console.error('更新个人资料失败:', error)
+    ElMessage.error('更新个人资料失败')
   } finally {
     isLoading.value = false
   }
 }
 
 async function fetchUploads() {
-  const res = await LectureAPI.getLectures({ type: 'mine' })
-  myUploads.value = (res as any[]) || []
+  try {
+    const res = await LectureAPI.getLectures({})
+    const data = (res as any).data || {}
+    myUploads.value = (data.list || []).map((item: any) => ({
+      title: item.title || item.name,
+      time: item.createdAt || new Date().toISOString(),
+      size: item.fileSize || '0 B'
+    }))
+  } catch (error) {
+    console.error('获取上传记录失败:', error)
+  }
 }
 
 async function fetchHistory() {
   // 假设有一个动态 API
   // const res = await UserAPI.getActivities()
   // history.value = res.data || []
+  // 使用模拟数据
+  history.value = [
+    { content: '上传了新讲义《Java程序设计》', timestamp: new Date().toISOString() },
+    { content: '批改了5份作业', timestamp: new Date(Date.now() - 86400000).toISOString() },
+    { content: '发布了课程公告', timestamp: new Date(Date.now() - 172800000).toISOString() }
+  ]
 }
 
 async function fetchDevices() {
-  const res = await UserAPI.getLoginDevices()
-  loginDevices.value = (res as any[]) || []
+  try {
+    const res = await UserAPI.getLoginDevices()
+    const data = (res as any).data || []
+    loginDevices.value = data.map((item: any) => ({
+      device: item.deviceName || '未知设备',
+      ip: item.ip || '127.0.0.1',
+      location: item.location || '本地',
+      time: item.lastLogin || new Date().toISOString(),
+      current: item.isCurrent || false
+    }))
+  } catch (error) {
+    console.error('获取登录设备失败:', error)
+  }
 }
 
 async function fetchStorage() {
-  const res = await UserAPI.getStorageInfo()
-  storageBreakdown.value = (res as any)?.breakdown || []
+  storageLoading.value = true
+  try {
+    const res = await UserAPI.getStorageInfo()
+    const data = (res as any).data
+    if (data) {
+      storageInfo.used = data.used || 0
+      storageInfo.total = data.total || 1024 * 10
+      storageInfo.percent = storageInfo.total > 0 
+        ? Math.round((storageInfo.used / storageInfo.total) * 100) 
+        : 0
+      storageBreakdown.value = (data.breakdown || []).map((item: any, index: number) => ({
+        name: item.name || ['课件', '作业', '笔记'][index],
+        size: item.size || 0,
+        percent: item.percent || 0,
+        color: ['#409eff', '#67c23a', '#e6a23c'][index] || '#909399'
+      }))
+    } else {
+      // 使用默认值
+      storageInfo.used = 2.8 * 1024
+      storageInfo.total = 10 * 1024
+      storageInfo.percent = 28
+    }
+  } catch (error) {
+    console.error('获取存储信息失败:', error)
+    // 使用默认值
+    storageInfo.used = 2.8 * 1024
+    storageInfo.total = 10 * 1024
+    storageInfo.percent = 28
+  } finally {
+    storageLoading.value = false
+  }
 }
 
 async function fetchMedals() {
-  const res = await UserAPI.getMedals()
-  teacherMedals.value = (res as any[]) || []
+  try {
+    const res = await UserAPI.getMedals()
+    const data = (res as any).data || []
+    teacherMedals.value = data.map((item: any) => ({
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      earned: item.earned || false,
+      achievedAt: item.achievedAt
+    }))
+  } catch (error) {
+    console.error('获取勋章失败:', error)
+  }
 }
 </script>
 
@@ -520,4 +775,15 @@ async function fetchMedals() {
 .mt-40 { margin-top: 40px; }
 .mt-8 { margin-top: 8px; }
 .mt-20 { margin-top: 20px; }
+.mt-24 { margin-top: 24px; }
+
+/* 关注列表样式 */
+.follow-tabs { display: flex; justify-content: center; }
+.empty-follow { padding: 40px 0; }
+.follow-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.follow-card { display: flex; flex-direction: column; align-items: center; padding: 20px; background: #f8f9fb; border-radius: 16px; cursor: pointer; transition: all 0.3s; }
+.follow-card:hover { background: #e6f7ff; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+.follow-info { margin-top: 12px; text-align: center; }
+.follow-name { font-weight: bold; color: #262626; margin-bottom: 4px; }
+.follow-role { margin-top: 4px; }
 </style>

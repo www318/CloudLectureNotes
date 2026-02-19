@@ -1,14 +1,14 @@
 <template>
-  <div class="annotate-page">
+  <div class="annotate-page" v-loading="loading">
     <!-- Top Toolbar -->
     <div class="annotate-toolbar">
       <div class="toolbar-left">
-        <el-button :icon="ArrowLeft" link @click="$router.back()"></el-button>
-        <span class="lecture-title">SpringBoot实战教程 V1.0</span>
+        <el-button :icon="ArrowLeft" link @click="router.back()"></el-button>
+        <span class="lecture-title">{{ lecture?.title || '正在加载...' }}</span>
         <el-divider direction="vertical" />
         <div class="page-ctrl">
-          <el-input-number v-model="currentPage" :min="1" :max="20" controls-position="right" size="small" style="width: 80px" />
-          <span class="total-pages">/ 20</span>
+          <el-input-number v-model="currentPage" :min="1" :max="totalPages" controls-position="right" size="small" style="width: 80px" />
+          <span class="total-pages">/ {{ totalPages }}</span>
         </div>
         <el-divider direction="vertical" />
         <el-select v-model="zoom" size="small" style="width: 100px">
@@ -52,10 +52,10 @@
       <div class="thumbnails-sidebar" v-if="showThumbnails">
         <div class="sidebar-title">页面预览</div>
         <el-scrollbar>
-          <div 
-            v-for="p in 20" 
-            :key="p" 
-            class="thumb-item" 
+          <div
+            v-for="p in totalPages"
+            :key="p"
+            class="thumb-item"
             :class="{ active: currentPage === p }"
             @click="currentPage = p"
           >
@@ -80,31 +80,31 @@
         <el-scrollbar ref="scrollRef">
           <div class="pdf-wrapper" :style="{ transform: `scale(${zoom})` }">
             <div class="pdf-page">
-              <div class="page-header-info">第 {{ currentPage }} 页 / 共 20 页</div>
+              <div class="page-header-info">第 {{ currentPage }} 页 / 共 {{ totalPages }} 页</div>
               <div class="page-content">
                 <template v-if="currentPage === 1">
-                  <h2>SpringBoot 自动配置原理</h2>
-                  <p>在传统的 Spring 框架中，我们需要在 XML 文件中进行大量的 Bean 配置。而 SpringBoot 通过 @EnableAutoConfiguration 注解，结合 spring.factories 文件，实现了根据类路径下的依赖自动配置 Bean 的功能...</p>
+                  <h2>{{ lecture?.title || '正在加载...' }}</h2>
+                  <p>{{ lecture?.description || '暂无讲义描述信息。本讲义由云讲义平台提供，支持在线批注与实时同步。' }}</p>
                   <div class="mock-diagram mt-24">
-                    <div class="diag-node">Dependency</div>
+                    <div class="diag-node">知识点 A</div>
                     <el-icon><Right /></el-icon>
-                    <div class="diag-node highlight">Auto-Config</div>
+                    <div class="diag-node highlight">核心原理</div>
                     <el-icon><Right /></el-icon>
-                    <div class="diag-node">Context</div>
+                    <div class="diag-node">实践应用</div>
                   </div>
                 </template>
                 <template v-else>
-                  <h3>章节 {{ currentPage }}: 深度解析</h3>
+                  <h3>第 {{ currentPage }} 部分: 详细内容解析</h3>
                   <div class="mock-text-skeleton">
                     <div v-for="i in 8" :key="i" class="skeleton-line" :style="{ width: Math.random() * 40 + 60 + '%' }"></div>
                   </div>
-                  <div class="mock-image-placeholder mt-24">图表占位符</div>
+                  <div class="mock-image-placeholder mt-24">当前页面图表/公式占位符</div>
                 </template>
 
                 <!-- Annotation Markup -->
-                <div v-for="anno in annotations.filter(a => a.page === currentPage)" :key="anno.id" 
-                  class="annotation-mark comment" 
-                  :style="{ top: 150 + (parseInt(anno.id) * 40) + 'px', left: '260px' }" 
+                <div v-for="anno in annotations.filter(a => a.page === currentPage)" :key="anno.id"
+                  class="annotation-mark comment"
+                  :style="{ top: 150 + (parseInt(anno.id) * 40) + 'px', left: '260px' }"
                   @click="activeAnnotation = anno.id"
                 >
                   <el-badge is-dot class="anno-dot">
@@ -123,15 +123,15 @@
           <span class="title">我的批注 ({{ annotations.length }})</span>
           <el-button :icon="Close" link @click="sidebarOpen = false"></el-button>
         </div>
-        
+
         <div class="sidebar-filter">
           <el-input v-model="annoSearch" placeholder="搜索页码/内容..." :prefix-icon="Search" size="small" />
         </div>
 
         <el-scrollbar class="anno-list-scroll">
-          <div 
-            v-for="anno in annotations" 
-            :key="anno.id" 
+          <div
+            v-for="anno in filteredAnnotations"
+            :key="anno.id"
             class="anno-item"
             :class="{ active: activeAnnotation === anno.id }"
             @click="activeAnnotation = anno.id"
@@ -143,7 +143,7 @@
             <div class="anno-text">{{ anno.content }}</div>
             <div class="anno-ops">
               <el-button link type="primary" size="small" :icon="Edit">编辑</el-button>
-              <el-button link type="danger" size="small" :icon="Delete">删除</el-button>
+              <el-button link type="danger" size="small" :icon="Delete" @click.stop="handleDeleteAnno(anno.id)">删除</el-button>
             </div>
           </div>
         </el-scrollbar>
@@ -157,22 +157,30 @@
 
     <!-- Status Bar -->
     <div class="status-bar">
-      <div class="status-left">当前页：{{ currentPage }} / 20</div>
+      <div class="status-left">当前页：{{ currentPage }} / {{ totalPages }}</div>
       <div class="status-middle">当前批注：{{ annotations.length }} 条</div>
-      <div class="status-right">存储占用：2.3MB</div>
+      <div class="status-right">存储占用：{{ lecture?.fileSize || '2.3MB' }}</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { 
-  ArrowLeft, ChatDotSquare, Edit, Position, Memo, Close, 
+import { ref, onMounted, computed } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import {
+  ArrowLeft, ChatDotSquare, Edit, Position, Memo, Close,
   Download, Star, Share, Search, Delete, ChatLineRound,
   Printer, Expand, Fold, Right
 } from '@element-plus/icons-vue'
+import * as LectureAPI from '@/api/lecture'
+import { ElMessage } from 'element-plus'
+
+const router = useRouter()
+const route = useRoute()
+const lectureId = computed(() => route.params.id as string)
 
 const currentPage = ref(1)
+const totalPages = ref(20)
 const zoom = ref('1')
 const tool = ref('none')
 const sidebarOpen = ref(true)
@@ -180,12 +188,67 @@ const showThumbnails = ref(true)
 const annoSearch = ref('')
 const activeAnnotation = ref('')
 const scrollRef = ref()
+const loading = ref(false)
 
-const annotations = ref([
-  { id: '1', page: 3, type: '文字备注', content: '这里的自动配置原理需要重点理解，涉及Condition注解机制。' },
-  { id: '2', page: 5, type: '画笔高亮', content: '核心配置参数列表' },
-  { id: '3', page: 12, type: '便签', content: '复习时记得对比Spring Cloud Config的实现。' }
-])
+interface Annotation {
+  id: string;
+  page: number;
+  type: string;
+  content: string;
+}
+
+interface Lecture {
+  id: number;
+  title: string;
+  description: string;
+  totalPages?: number;
+  fileSize?: string;
+}
+
+const lecture = ref<Lecture | null>(null)
+const annotations = ref<Annotation[]>([])
+
+const filteredAnnotations = computed(() => {
+  if (!annoSearch.value) return annotations.value
+  const q = annoSearch.value.toLowerCase()
+  return annotations.value.filter(a =>
+    a.content.toLowerCase().includes(q) ||
+    a.page.toString().includes(q)
+  )
+})
+
+onMounted(() => {
+  fetchLectureData()
+})
+
+async function fetchLectureData() {
+  if (!lectureId.value) return
+  try {
+    loading.value = true
+    const [detailRes, annoRes] = await Promise.all([
+      LectureAPI.getLectureById(parseInt(lectureId.value)),
+      LectureAPI.getLectureAnnotations(lectureId.value)
+    ])
+    lecture.value = detailRes.data
+    annotations.value = annoRes.data || []
+    totalPages.value = lecture.value?.totalPages || 20
+  } catch (error) {
+    console.error('获取讲义详情失败:', error)
+    ElMessage.error('获取讲义详情失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleDeleteAnno(id: string) {
+  try {
+    await LectureAPI.deleteAnnotation(id)
+    annotations.value = annotations.value.filter(a => a.id !== id)
+    ElMessage.success('批注已删除')
+  } catch {
+    ElMessage.error('删除失败')
+  }
+}
 </script>
 
 <style scoped>
@@ -228,7 +291,7 @@ const annotations = ref([
   flex-direction: column;
 }
 .sidebar-title { padding: 12px; color: #afafaf; font-size: 12px; font-weight: bold; text-transform: uppercase; }
-.thumb-item { 
+.thumb-item {
   padding: 12px; display: flex; flex-direction: column; align-items: center; cursor: pointer;
   transition: background 0.2s;
 }
@@ -252,9 +315,9 @@ const annotations = ref([
   border: 1px solid rgba(255,255,255,0.1);
 }
 
-.pdf-wrapper { 
-  display: flex; justify-content: center; padding: 80px 0; 
-  transform-origin: top center; 
+.pdf-wrapper {
+  display: flex; justify-content: center; padding: 80px 0;
+  transform-origin: top center;
 }
 
 .pdf-page {
