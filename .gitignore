@@ -38,3 +38,8 @@ __screenshots__/
 # Environment files
 .env
 .env.development
+
+# Tool-specific directories
+.qoder/
+.trae/
+.shared/

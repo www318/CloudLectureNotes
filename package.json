@@ -1,8 +1,10 @@
 {
-  "name": "vue",
-  "version": "0.0.0",
+  "name": "cloud-lecture-notes",
+  "version": "1.0.0",
+  "description": "云讲义与在线教学平台前端（Vue 3 + TypeScript + Vite）",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",
