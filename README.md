@@ -81,7 +81,6 @@ npm run lint         # ESLint 检查并自动修复
 ## 相关仓库
 
 - 后端（脱敏可运行版）：[www318/CloudLecturePlatform](https://github.com/www318/CloudLecturePlatform)
-- 后端设计资料与工程骨架：[www318/CloudLectureNotes-Backend](https://github.com/www318/CloudLectureNotes-Backend)
 
 ## 许可证
 
