@@ -8,6 +8,14 @@
 ![Element Plus](https://img.shields.io/badge/Element%20Plus-2.x-409eff)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
+## 界面预览
+
+> 以下界面由本地 Vite 前端实际运行截取，接口使用演示数据。
+
+| 登录页 | 教师端课程管理 |
+|---|---|
+| ![登录页](docs/screenshots/login.png) | ![教师端课程管理](docs/screenshots/courses.png) |
+
 ## 功能特性
 
 - **认证与权限**：登录 / 注册、角色路由守卫（学生 / 教师 / 管理员）、Token 持久化与请求拦截
